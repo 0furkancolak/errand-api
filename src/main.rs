@@ -1,14 +1,19 @@
+mod address;
 mod cli;
 mod commands;
+mod curl;
 mod display;
 mod env_file;
+mod form;
 mod limited_read;
 mod mask;
 mod private_file;
 mod request;
+mod shell_words;
 mod store;
 mod template;
 mod transport;
+mod workspace;
 
 use std::io::{self, Write};
 use std::process::ExitCode;

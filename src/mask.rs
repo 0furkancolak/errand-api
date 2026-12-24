@@ -51,7 +51,7 @@ pub fn mask_url(url: &str) -> String {
     url
 }
 
-fn is_sensitive(name: &str) -> bool {
+pub fn is_sensitive(name: &str) -> bool {
     let name = name.to_ascii_lowercase().replace(|c: char| !c.is_ascii_alphanumeric(), "-");
     SENSITIVE_NAMES.contains(&name.trim_matches('-'))
         || SENSITIVE_PARTS.iter().any(|part| name.contains(part))
@@ -89,7 +89,7 @@ fn parse_hex(digits: &[u8]) -> Option<u8> {
 }
 
 /// A header may hold several addresses, so every `//` is checked.
-fn mask_user_info(text: &str) -> String {
+pub fn mask_user_info(text: &str) -> String {
     let mut masked = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((before, after)) = rest.split_once("//") {

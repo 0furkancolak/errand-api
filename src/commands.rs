@@ -1,84 +1,30 @@
-use std::fs::File;
+mod write;
+
 use std::io::{self, IsTerminal, Write};
-use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, bail};
 
-use crate::cli::{Cli, Command, SaveArgs, SendArgs};
+use crate::cli::{Cli, Command, ImportArgs, SendArgs, SendOptions};
+use crate::curl;
 use crate::display::{self, BodyTarget};
-use crate::env_file::Variables;
 use crate::limited_read::read_text;
-use crate::request::{Header, Method, SavedRequest};
 use crate::store::{IfExists, MAX_REQUEST_FILE_BYTES, RequestName, RequestStore};
-use crate::transport::{self, Limits};
-
-const DIR_VARIABLE: &str = "ERRAND_API_DIR";
-const DEFAULT_ENV_FILE: &str = "default.env";
-const STANDARD_INPUT: &str = "-";
+use crate::transport::Client;
+use crate::workspace::Workspace;
 
 pub fn run(cli: Cli) -> Result<()> {
-    let dir = match cli.dir {
-        Some(dir) => dir,
-        None => dir_from_environment()?,
-    };
-    let store = RequestStore::new(&dir);
+    let workspace = Workspace::open(cli.dir)?;
+    let store = workspace.store();
     match cli.command {
-        Command::Save(args) => save(&store, args),
+        Command::Save(args) => write::save(&store, args),
+        Command::Edit(args) => write::edit(&store, args),
         Command::List => list(&store),
-        Command::Send(args) => send(&store, &dir, &args),
+        Command::Send(args) => send(&workspace, &args),
         Command::Delete { name } => delete(&store, &name),
+        Command::Import(args) => import(&store, args),
+        Command::Export { name } => export(&store, &name),
+        Command::Gui(options) => open_window(workspace, options),
     }
-}
-
-fn dir_from_environment() -> Result<PathBuf> {
-    if let Some(dir) = std::env::var_os(DIR_VARIABLE) {
-        ensure!(!dir.is_empty(), "{DIR_VARIABLE} is empty; set it to a folder or unset it");
-        return Ok(dir.into());
-    }
-    let home = std::env::home_dir().context("home folder not found; pass --dir")?;
-    Ok(home.join(".config").join("errand-api"))
-}
-
-fn save(store: &RequestStore, args: SaveArgs) -> Result<()> {
-    let name = RequestName::parse(&args.name)?;
-    let if_exists = if args.force { IfExists::Replace } else { IfExists::Fail };
-    let looks_like_curl_file = args.body.as_deref().is_some_and(is_curl_file_syntax);
-    let request = build_request(args)?;
-    let path = store.save(&name, &request, if_exists)?;
-    if looks_like_curl_file {
-        print_note("note: the body was saved as written; to save the content of a file, use --body-file");
-    }
-    writeln!(io::stdout(), "Saved {name} to {}", path.display())?;
-    Ok(())
-}
-
-/// curl reads `-d @file` from a file, which this program does not.
-fn is_curl_file_syntax(body: &str) -> bool {
-    body.strip_prefix('@').is_some_and(|path| !path.is_empty())
-}
-
-fn build_request(args: SaveArgs) -> Result<SavedRequest> {
-    let body = match args.body_file {
-        Some(path) => Some(read_body_file(&path)?),
-        None => args.body,
-    };
-    let default_method = if body.is_some() { Method::Post } else { Method::Get };
-    let headers = args.headers.into_iter().map(Header::try_from).collect::<Result<_>>()?;
-    let method = args.method.unwrap_or(default_method);
-    let request = SavedRequest { method, url: args.url, headers, body };
-    request.validate()?;
-    Ok(request)
-}
-
-fn read_body_file(path: &Path) -> Result<String> {
-    if path == Path::new(STANDARD_INPUT) {
-        return read_text(io::stdin().lock(), MAX_REQUEST_FILE_BYTES).context("cannot read standard input");
-    }
-    File::open(path)
-        .map_err(Into::into)
-        .and_then(|file| read_text(file, MAX_REQUEST_FILE_BYTES))
-        .with_context(|| format!("cannot read {}", path.display()))
 }
 
 fn list(store: &RequestStore) -> Result<()> {
@@ -105,15 +51,13 @@ fn list(store: &RequestStore) -> Result<()> {
     Ok(())
 }
 
-fn send(store: &RequestStore, dir: &Path, args: &SendArgs) -> Result<()> {
-    let name = RequestName::parse(&args.name)?;
-    let saved = store.load(&name)?;
-    let variables = load_variables(dir, args.env.as_deref())?;
-    let request = saved.resolve(&variables)?;
-    let limits = Limits { timeout: Duration::from_secs(args.timeout), max_response_bytes: args.max_size };
+fn send(workspace: &Workspace, args: &SendArgs) -> Result<()> {
+    let options = &args.options;
+    let saved = workspace.store().load(&RequestName::parse(&args.name)?)?;
+    let request = saved.resolve(&workspace.load_variables(options.env.as_deref())?)?;
 
     print_note(&display::request_summary(&saved));
-    let response = transport::send(request, limits)?;
+    let response = Client::new(options.limits(), options.redirects()).send(request)?;
     print_note(&display::response_summary(&response));
 
     let mut stdout = io::stdout().lock();
@@ -122,25 +66,55 @@ fn send(store: &RequestStore, dir: &Path, args: &SendArgs) -> Result<()> {
     Ok(())
 }
 
-/// A closed stderr must not stop the work or hide its result.
-fn print_note(note: &str) {
-    let _ = writeln!(io::stderr(), "{note}");
-}
-
-fn load_variables(dir: &Path, chosen: Option<&Path>) -> Result<Variables> {
-    if let Some(path) = chosen {
-        return Variables::load(path);
-    }
-    let default = dir.join(DEFAULT_ENV_FILE);
-    if default.try_exists().with_context(|| format!("cannot read {}", default.display()))? {
-        return Variables::load(&default);
-    }
-    Ok(Variables::default())
-}
-
 fn delete(store: &RequestStore, name: &str) -> Result<()> {
     let name = RequestName::parse(name)?;
     store.delete(&name)?;
     writeln!(io::stdout(), "Deleted {name}")?;
     Ok(())
+}
+
+fn import(store: &RequestStore, args: ImportArgs) -> Result<()> {
+    let name = RequestName::parse(&args.name)?;
+    let command = match args.command {
+        Some(command) => command,
+        None => read_standard_input()?,
+    };
+    let imported = curl::import(&command)?;
+    let path = store.save(&name, &imported.value, IfExists::from_force(args.force))?;
+    print_notes(&imported.notes);
+    writeln!(io::stdout(), "Saved {name} to {}", path.display())?;
+    Ok(())
+}
+
+fn export(store: &RequestStore, name: &str) -> Result<()> {
+    let exported = curl::export(&store.load(&RequestName::parse(name)?)?);
+    print_notes(&exported.notes);
+    writeln!(io::stdout(), "{}", exported.value)?;
+    Ok(())
+}
+
+#[cfg(feature = "gui")]
+fn open_window(workspace: Workspace, options: SendOptions) -> Result<()> {
+    crate::gui::run(workspace, options)
+}
+
+#[cfg(not(feature = "gui"))]
+fn open_window(_: Workspace, _: SendOptions) -> Result<()> {
+    bail!(
+        "this build has no window; install it with \
+         `cargo install --locked --features gui --path .` in the project folder"
+    )
+}
+
+fn read_standard_input() -> Result<String> {
+    read_text(io::stdin().lock(), MAX_REQUEST_FILE_BYTES).context("cannot read standard input")
+}
+
+fn print_notes(notes: &[String]) {
+    notes.iter().for_each(|note| print_note(&format!("note: {note}")));
+}
+
+/// A closed stderr must not stop the work or hide its result.
+fn print_note(note: &str) {
+    let _ = writeln!(io::stderr(), "{note}");
 }

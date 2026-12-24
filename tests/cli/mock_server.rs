@@ -19,7 +19,7 @@ pub struct ReceivedRequest {
     pub body: String,
 }
 
-/// Answers a single connection on a port chosen by the system.
+/// Gives each connection the next reply, on a port chosen by the system.
 pub struct MockServer {
     pub url: String,
     requests: Receiver<ReceivedRequest>,
@@ -28,22 +28,28 @@ pub struct MockServer {
 
 impl MockServer {
     pub fn start(reply: Reply) -> Self {
+        Self::start_series(vec![reply])
+    }
+
+    pub fn start_series(replies: Vec<Reply>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let (request_sender, requests) = mpsc::channel();
         let (left_sender, client_left) = mpsc::channel();
         thread::spawn(move || {
-            let (stream, _) = listener.accept().unwrap();
-            stream.set_read_timeout(Some(PATIENCE)).unwrap();
-            let mut reader = BufReader::new(stream);
-            // A test that does not look at the request has dropped the receiver.
-            let _ = request_sender.send(read_request(&mut reader));
-            match reply {
-                Reply::Bytes(bytes) => write_reply(reader.get_mut(), &bytes),
-                Reply::Hang(bytes) => {
-                    write_reply(reader.get_mut(), &bytes);
-                    if client_closes(&mut reader) {
-                        let _ = left_sender.send(());
+            for reply in replies {
+                let (stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(PATIENCE)).unwrap();
+                let mut reader = BufReader::new(stream);
+                // A test that does not look at the request has dropped the receiver.
+                let _ = request_sender.send(read_request(&mut reader));
+                match reply {
+                    Reply::Bytes(bytes) => write_reply(reader.get_mut(), &bytes),
+                    Reply::Hang(bytes) => {
+                        write_reply(reader.get_mut(), &bytes);
+                        if client_closes(&mut reader) {
+                            let _ = left_sender.send(());
+                        }
                     }
                 }
             }

@@ -28,6 +28,27 @@ pub fn check_syntax(template: &str) -> Result<()> {
     parse(template).map(drop)
 }
 
+pub fn has_variables(template: &str) -> bool {
+    template.contains(OPEN)
+}
+
+pub fn starts_with_variable(template: &str) -> bool {
+    template.starts_with(OPEN)
+}
+
+/// Changes the text around the variables and leaves the variables alone.
+pub fn map_literals(template: &str, change: impl Fn(&str) -> String) -> Result<String> {
+    let mapped = parse(template)?.into_iter().map(|segment| match segment {
+        Segment::Literal(text) => change(text),
+        Segment::Variable(name) => variable(name),
+    });
+    Ok(mapped.collect())
+}
+
+pub fn variable(name: &str) -> String {
+    format!("{OPEN}{name}{CLOSE}")
+}
+
 /// The text before the first variable, or all of it when there is none.
 pub fn literal_start(template: &str) -> &str {
     template.split_once(OPEN).map_or(template, |(literal, _)| literal)

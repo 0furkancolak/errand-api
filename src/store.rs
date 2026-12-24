@@ -14,7 +14,7 @@ const MAX_NAME_LENGTH: usize = 64;
 const EXTENSION: &str = "toml";
 
 /// A name that is safe to use as a file name.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RequestName(String);
 
 impl RequestName {
@@ -45,6 +45,12 @@ impl fmt::Display for RequestName {
 pub enum IfExists {
     Fail,
     Replace,
+}
+
+impl IfExists {
+    pub fn from_force(force: bool) -> Self {
+        if force { Self::Replace } else { Self::Fail }
+    }
 }
 
 /// Keeps each request in its own `requests/<name>.toml` file.
@@ -79,6 +85,13 @@ impl RequestStore {
         read_text(file, MAX_REQUEST_FILE_BYTES)
             .and_then(|text| parse(&text))
             .with_context(|| format!("cannot read {}", path.display()))
+    }
+
+    /// Saves under a new name first, so that an interruption leaves two copies and never none.
+    pub fn rename(&self, from: &RequestName, to: &RequestName, request: &SavedRequest) -> Result<PathBuf> {
+        let path = self.save(to, request, IfExists::Fail)?;
+        self.delete(from)?;
+        Ok(path)
     }
 
     pub fn delete(&self, name: &RequestName) -> Result<()> {
@@ -128,7 +141,7 @@ fn parse(text: &str) -> Result<SavedRequest> {
         let line = text.as_bytes()[..start].iter().filter(|&&byte| byte == b'\n').count() + 1;
         anyhow!(
             "line {line} is not valid; expected `method`, `url`, and optionally `headers` \
-             (a list of \"Name: value\") and `body`"
+             (a list of \"Name: value\") and `body` or `form`"
         )
     })
 }

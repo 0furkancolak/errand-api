@@ -1,4 +1,5 @@
 use super::*;
+use crate::form::FormField;
 use crate::request::{Header, Method};
 
 #[test]
@@ -23,6 +24,7 @@ fn a_request_survives_being_written_and_read() {
         url: "{{base_url}}/a".to_owned(),
         headers: vec![Header::try_from("X-A: \"ğ\" 'b'".to_owned()).unwrap()],
         body: Some("{\n  \"a\": \"\"\"\\n'''\"\n}\r\n".to_owned()),
+        form: vec![FormField::try_from("a=@/x.png;type=image/png".to_owned()).unwrap()],
     };
     assert_eq!(parse(&toml::to_string_pretty(&request).unwrap()).unwrap(), request);
 }

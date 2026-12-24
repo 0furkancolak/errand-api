@@ -1,7 +1,13 @@
 use super::*;
 
 fn request(url: &str) -> SavedRequest {
-    SavedRequest { method: Method::Get, url: url.to_owned(), headers: Vec::new(), body: None }
+    SavedRequest {
+        method: Method::Get,
+        url: url.to_owned(),
+        headers: Vec::new(),
+        body: None,
+        form: Vec::new(),
+    }
 }
 
 fn header(line: &str) -> Result<Header> {
@@ -86,6 +92,29 @@ fn announces_an_empty_body_only_where_one_is_expected() {
         let saved = SavedRequest { method, ..request("http://h/") };
         saved.resolve(&Variables::default()).unwrap().into_body()
     };
-    assert_eq!(body_of(Method::Post), Some(String::new()));
+    assert_eq!(body_of(Method::Post), Some(Vec::new()));
     assert_eq!(body_of(Method::Delete), None);
+}
+
+#[test]
+fn a_form_excludes_what_it_replaces() {
+    let form = vec![FormField::try_from("a=b".to_owned()).unwrap()];
+    let with_form = SavedRequest { method: Method::Post, form, ..request("http://h/") };
+    with_form.validate().unwrap();
+
+    let typed = SavedRequest { headers: vec![header("content-type: x/y").unwrap()], ..with_form.clone() };
+    let with_body = SavedRequest { body: Some(String::new()), ..with_form.clone() };
+    let head = SavedRequest { method: Method::Head, ..with_form };
+    for wrong in [typed, with_body, head] {
+        assert!(wrong.validate().is_err());
+    }
+}
+
+#[test]
+fn marks_headers_that_may_be_secret() {
+    let headers = ["X-Api-Key: 1", "X-A: {{id}}", "X-B: 1"].map(|line| header(line).unwrap()).to_vec();
+    let saved = SavedRequest { headers, ..request("http://h/") };
+    let resolved = saved.resolve(&Variables::parse("id=1").unwrap()).unwrap();
+    let marked = ["x-api-key", "x-a", "x-b"].map(|name| resolved.headers()[name].is_sensitive());
+    assert_eq!(marked, [true, true, false]);
 }

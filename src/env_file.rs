@@ -27,7 +27,7 @@ impl Variables {
     }
 
     /// Errors mention only the line number, because the line may hold a secret.
-    fn parse(text: &str) -> Result<Self> {
+    pub fn parse(text: &str) -> Result<Self> {
         let mut values = HashMap::new();
         for (index, line) in text.lines().enumerate() {
             let line = line.trim();

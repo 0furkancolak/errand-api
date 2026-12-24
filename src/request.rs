@@ -1,18 +1,21 @@
-use std::num::NonZeroU16;
+use std::fmt;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
-use ureq::http::{self, HeaderName, HeaderValue, Uri, header};
+use ureq::http::{self, HeaderName, HeaderValue, header};
 
+use crate::address::parse_url;
 use crate::env_file::Variables;
+use crate::form::{self, FormField};
+use crate::mask::is_sensitive;
 use crate::template;
 
 /// These describe the size of the body, which only the transport knows.
 const MANAGED_HEADERS: [HeaderName; 2] = [header::CONTENT_LENGTH, header::TRANSFER_ENCODING];
 
 /// A request as written in its file, with variables still unreplaced.
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedRequest {
     pub method: Method,
@@ -21,6 +24,9 @@ pub struct SavedRequest {
     pub headers: Vec<Header>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
+    /// Sent as `multipart/form-data` in place of a body.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub form: Vec<FormField>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, ValueEnum)]
@@ -44,7 +50,8 @@ pub struct Header {
 }
 
 /// Ready to send. The body is `None` only when no body should be announced at all.
-pub type ResolvedRequest = http::Request<Option<String>>;
+/// Header values that may be secret are marked with `HeaderValue::set_sensitive`.
+pub type ResolvedRequest = http::Request<Option<Vec<u8>>>;
 
 impl SavedRequest {
     /// Finds mistakes that do not depend on the values of the variables.
@@ -60,23 +67,43 @@ impl SavedRequest {
             ensure!(self.method != Method::Head, "a HEAD request cannot have a body");
             template::check_syntax(body).context("body")?;
         }
-        Ok(())
+        self.validate_form()
     }
 
+    fn validate_form(&self) -> Result<()> {
+        if self.form.is_empty() {
+            return Ok(());
+        }
+        ensure!(self.method != Method::Head, "a HEAD request cannot have a form");
+        ensure!(self.body.is_none(), "a request can have a body or a form, not both");
+        let sets_type = self.headers.iter().any(|header| header.is(&header::CONTENT_TYPE));
+        ensure!(!sets_type, "header Content-Type is set automatically for a form");
+        self.form.iter().try_for_each(FormField::check_syntax)
+    }
+
+    /// Replaces the variables and reads the files of a form.
     pub fn resolve(&self, variables: &Variables) -> Result<ResolvedRequest> {
         self.validate()?;
         let expand = |text: &str| template::expand(text, |name| variables.get(name));
 
         let url = parse_url(&expand(&self.url).context("url")?)?;
         let body = self.body.as_deref().map(expand).transpose().context("body")?;
-        let mut request = http::Request::new(body.or_else(|| self.method.empty_body()));
+        let body = body.map(String::into_bytes).or_else(|| self.method.empty_body());
+        let mut request = http::Request::new(body);
         *request.method_mut() = self.method.into();
         *request.uri_mut() = url;
         for header in &self.headers {
             let in_header = || format!("header {}", header.name);
             let value = expand(&header.value).with_context(in_header)?;
-            let value = HeaderValue::from_bytes(value.as_bytes()).with_context(in_header)?;
+            let mut value = HeaderValue::from_bytes(value.as_bytes()).with_context(in_header)?;
+            value.set_sensitive(is_sensitive(&header.name) || template::has_variables(&header.value));
             request.headers_mut().append(parse_header_name(&header.name)?, value);
+        }
+        if !self.form.is_empty() {
+            let encoded = form::encode(&self.form, expand)?;
+            let content_type = HeaderValue::from_str(&encoded.content_type)?;
+            request.headers_mut().insert(header::CONTENT_TYPE, content_type);
+            *request.body_mut() = Some(encoded.body);
         }
         Ok(request)
     }
@@ -84,8 +111,20 @@ impl SavedRequest {
 
 impl Method {
     /// Servers expect `Content-Length: 0` from these methods when there is nothing to send.
-    fn empty_body(self) -> Option<String> {
-        matches!(self, Self::Post | Self::Put | Self::Patch).then(String::new)
+    fn empty_body(self) -> Option<Vec<u8>> {
+        matches!(self, Self::Post | Self::Put | Self::Patch).then(Vec::new)
+    }
+}
+
+impl fmt::Display for Method {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(http::Method::from(*self).as_str())
+    }
+}
+
+impl Header {
+    pub fn is(&self, name: &HeaderName) -> bool {
+        self.name.eq_ignore_ascii_case(name.as_str())
     }
 }
 
@@ -133,48 +172,6 @@ fn part_without_variables(url: &str) -> Option<&str> {
     let after_scheme = literal.split_once("://").map_or(literal, |(_, rest)| rest);
     let is_whole_url = literal.len() == url.len();
     (is_whole_url || after_scheme.contains(['/', '?', '#'])).then_some(literal)
-}
-
-/// Errors never repeat the address, because a variable may have put a secret in it.
-fn parse_url(url: &str) -> Result<Uri> {
-    // Checked before parsing, because the parser gives the same vague error for all of these.
-    let (scheme, rest) = url.split_once("://").unwrap_or_default();
-    if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https") {
-        bail!("url must start with http:// or https://");
-    }
-    let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
-    ensure!(!authority.contains('@'), "url must not hold a password; use an Authorization header");
-    ensure!(authority.is_ascii(), "url host must be ASCII; write an international name in its xn-- form");
-
-    let uri: Uri =
-        encode_non_ascii(url).parse().ok().context("url is not valid; spaces must be written as %20")?;
-    let authority = uri.authority().context("url has no host")?;
-    ensure!(!authority.host().is_empty(), "url has no host");
-    check_port(&authority.as_str()[authority.host().len()..])?;
-    Ok(uri)
-}
-
-/// Leaves ASCII alone, so an existing `%20` is not encoded twice.
-fn encode_non_ascii(url: &str) -> String {
-    let mut encoded = String::with_capacity(url.len());
-    for byte in url.bytes() {
-        if byte.is_ascii() {
-            encoded.push(char::from(byte));
-        } else {
-            encoded += &format!("%{byte:02X}");
-        }
-    }
-    encoded
-}
-
-/// The URL parser accepts a port it cannot use, and the request would then go to the default port.
-fn check_port(after_host: &str) -> Result<()> {
-    if after_host.is_empty() {
-        return Ok(());
-    }
-    let port = after_host.strip_prefix(':').and_then(|port| port.parse::<NonZeroU16>().ok());
-    ensure!(port.is_some(), "url has an invalid port; use a number from 1 to {}", u16::MAX);
-    Ok(())
 }
 
 #[cfg(test)]
