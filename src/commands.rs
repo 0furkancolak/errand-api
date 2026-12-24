@@ -3,7 +3,7 @@ use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 
 use crate::cli::{Cli, Command, SaveArgs, SendArgs};
 use crate::display::{self, BodyTarget};
@@ -13,13 +13,14 @@ use crate::request::{Header, Method, SavedRequest};
 use crate::store::{IfExists, MAX_REQUEST_FILE_BYTES, RequestName, RequestStore};
 use crate::transport::{self, Limits};
 
+const DIR_VARIABLE: &str = "ERRAND_API_DIR";
 const DEFAULT_ENV_FILE: &str = "default.env";
 const STANDARD_INPUT: &str = "-";
 
 pub fn run(cli: Cli) -> Result<()> {
     let dir = match cli.dir {
         Some(dir) => dir,
-        None => default_dir()?,
+        None => dir_from_environment()?,
     };
     let store = RequestStore::new(&dir);
     match cli.command {
@@ -30,7 +31,11 @@ pub fn run(cli: Cli) -> Result<()> {
     }
 }
 
-fn default_dir() -> Result<PathBuf> {
+fn dir_from_environment() -> Result<PathBuf> {
+    if let Some(dir) = std::env::var_os(DIR_VARIABLE) {
+        ensure!(!dir.is_empty(), "{DIR_VARIABLE} is empty; set it to a folder or unset it");
+        return Ok(dir.into());
+    }
     let home = std::env::home_dir().context("home folder not found; pass --dir")?;
     Ok(home.join(".config").join("errand-api"))
 }
@@ -38,10 +43,19 @@ fn default_dir() -> Result<PathBuf> {
 fn save(store: &RequestStore, args: SaveArgs) -> Result<()> {
     let name = RequestName::parse(&args.name)?;
     let if_exists = if args.force { IfExists::Replace } else { IfExists::Fail };
+    let looks_like_curl_file = args.body.as_deref().is_some_and(is_curl_file_syntax);
     let request = build_request(args)?;
     let path = store.save(&name, &request, if_exists)?;
+    if looks_like_curl_file {
+        print_note("note: the body was saved as written; to save the content of a file, use --body-file");
+    }
     writeln!(io::stdout(), "Saved {name} to {}", path.display())?;
     Ok(())
+}
+
+/// curl reads `-d @file` from a file, which this program does not.
+fn is_curl_file_syntax(body: &str) -> bool {
+    body.strip_prefix('@').is_some_and(|path| !path.is_empty())
 }
 
 fn build_request(args: SaveArgs) -> Result<SavedRequest> {

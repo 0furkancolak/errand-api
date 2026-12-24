@@ -13,8 +13,8 @@ const LARGEST_MAX_RESPONSE_BYTES: u64 = 1024 * 1024 * 1024;
 #[derive(Parser)]
 #[command(version)]
 pub struct Cli {
-    /// Folder with the saved requests [default: ~/.config/errand-api]
-    #[arg(long, global = true, env = "ERRAND_API_DIR", value_name = "FOLDER")]
+    /// Folder with the saved requests [env: ERRAND_API_DIR] [default: ~/.config/errand-api]
+    #[arg(long, global = true, value_name = "FOLDER")]
     pub dir: Option<PathBuf>,
 
     #[command(subcommand)]
@@ -48,7 +48,7 @@ pub struct SaveArgs {
     #[arg(short = 'H', long = "header", value_name = "HEADER")]
     pub headers: Vec<String>,
 
-    /// Request body
+    /// Request body, saved exactly as written
     #[arg(short = 'd', long, allow_hyphen_values = true, conflicts_with = "body_file")]
     pub body: Option<String>,
 

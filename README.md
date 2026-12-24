@@ -67,7 +67,7 @@ JSON gövdesi için `Content-Type` başlığı kendiliğinden eklenmez; örnekte
 | --- | --- | --- |
 | `-X`, `--method` | `save` | GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS. Varsayılan GET, gövde varsa POST |
 | `-H`, `--header` | `save` | `Ad: değer` biçiminde başlık, birden çok kez verilebilir |
-| `-d`, `--body` | `save` | Gövde metni |
+| `-d`, `--body` | `save` | Gövde metni. curl'den farklı olarak `@dosya` dosyayı okumaz, `--body-file` gerekir |
 | `--body-file` | `save` | Gövdeyi dosyadan, `-` ile standart girdiden okur |
 | `--force` | `save` | Aynı adlı kaydın üzerine yazar |
 | `-e`, `--env` | `send` | Ortam dosyası. Verilmezse istek klasöründeki `default.env` kullanılır |
@@ -125,7 +125,9 @@ Testler gerçek programı `127.0.0.1` üzerinde, sistemin seçtiği portu dinley
 - Yanıt gövdesi maskelenmez. Adı sıradan görünen bir başlığın veya parametrenin içindeki gizli değer ve iki kez
   yüzdeyle kodlanmış parametre adları da tanınmaz.
 - Yönlendirmeler izlenmez, 3xx yanıtı olduğu gibi gösterilir.
-- Değişken değerleri adres veya JSON için kaçışlanmaz, iç içe değişken çözülmez ve düz `{{` yazmanın yolu yoktur.
+- Adresin yolundaki ve sorgusundaki ASCII dışı karakterler yüzdeyle kodlanır, var olan `%20` gibi kodlar korunur.
+  Boşluk kodlanmaz, `%20` yazılması gerekir. ASCII dışı ana makine adı kabul edilmez, `xn--` biçimi kullanılabilir.
+- Değişken değerlerindeki `&` veya `"` gibi özel karakterler adres ya da JSON için kaçışlanmaz. İç içe değişken çözülmez ve düz `{{` yazmanın yolu yoktur.
 - Gövde yalnızca UTF-8 metindir. Dosya yükleme (multipart), HTTP/2, sıkıştırılmış yanıt açma ve çerez saklama yoktur.
 - Yinelenen anahtarlı JSON gösterilirken yalnızca son değer kalır.
 - `HTTPS_PROXY` gibi vekil sunucu değişkenleri ve `NO_PROXY` dikkate alınır, ancak vekil sunucuyla deneme yapılmadı.

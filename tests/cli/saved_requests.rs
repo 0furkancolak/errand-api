@@ -91,3 +91,31 @@ fn a_broken_file_does_not_hide_the_others() {
     assert!(outcome.stderr.contains("broken.toml") && outcome.stderr.contains("line 2"));
     assert!(!outcome.stderr.contains("hunter2"));
 }
+
+#[test]
+fn hints_at_body_file_when_the_body_looks_like_a_curl_file() {
+    let workspace = Workspace::new();
+    let outcome = workspace.succeed(&["save", "users", "http://h.test/", "-d", "@body.json"]);
+    assert!(outcome.stderr.contains("--body-file"), "{}", outcome.stderr);
+    assert!(std::fs::read_to_string(workspace.dir.join(USERS_FILE)).unwrap().contains("@body.json"));
+
+    for body in ["{\"a\": \"@b\"}", "@"] {
+        assert_eq!(workspace.succeed(&["save", "users", "http://h.test/", "-d", body, "--force"]).stderr, "");
+    }
+    let file = workspace.write("body.txt", "@home");
+    let args = ["save", "users", "http://h.test/", "--body-file", &file, "--force"];
+    assert_eq!(workspace.succeed(&args).stderr, "");
+}
+
+#[test]
+fn an_empty_folder_variable_is_named_in_the_error() {
+    let workspace = Workspace::new();
+    let output = workspace.command(&["list"]).env("ERRAND_API_DIR", "").output().unwrap();
+    let outcome = Outcome::from(output);
+    assert!(!outcome.success);
+    assert!(outcome.stderr.contains("ERRAND_API_DIR is empty"), "{}", outcome.stderr);
+
+    let dir = workspace.dir.to_str().unwrap();
+    let output = workspace.command(&["list", "--dir", dir]).env("ERRAND_API_DIR", "").output().unwrap();
+    assert!(Outcome::from(output).success);
+}
