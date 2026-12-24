@@ -1,3 +1,5 @@
+use std::num::NonZeroU16;
+
 use anyhow::{Context, Result, bail, ensure};
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
@@ -47,10 +49,9 @@ pub type ResolvedRequest = http::Request<Option<String>>;
 impl SavedRequest {
     /// Finds mistakes that do not depend on the values of the variables.
     pub fn validate(&self) -> Result<()> {
-        if template::has_variables(&self.url) {
-            template::check_syntax(&self.url).context("url")?;
-        } else {
-            parse_url(&self.url)?;
+        template::check_syntax(&self.url).context("url")?;
+        if let Some(url) = part_without_variables(&self.url) {
+            parse_url(url)?;
         }
         for header in &self.headers {
             template::check_syntax(&header.value).with_context(|| format!("header {}", header.name))?;
@@ -126,6 +127,14 @@ fn parse_header_name(name: &str) -> Result<HeaderName> {
     HeaderName::from_bytes(name.as_bytes()).ok().context("invalid header name before `:`")
 }
 
+/// The start of the address, once it is long enough to hold the whole host and port.
+fn part_without_variables(url: &str) -> Option<&str> {
+    let literal = template::literal_start(url);
+    let (_, after_scheme) = literal.split_once("://").unwrap_or_default();
+    let is_whole_url = literal.len() == url.len();
+    (is_whole_url || after_scheme.contains(['/', '?', '#'])).then_some(literal)
+}
+
 /// Errors never repeat the address, because a variable may have put a secret in it.
 fn parse_url(url: &str) -> Result<Uri> {
     let uri: Uri = url.parse().ok().context("url is not valid; spaces must be written as %20")?;
@@ -133,9 +142,20 @@ fn parse_url(url: &str) -> Result<Uri> {
         bail!("url must start with http:// or https://");
     }
     let authority = uri.authority().context("url has no host")?;
-    ensure!(!authority.host().is_empty(), "url has no host");
     ensure!(!authority.as_str().contains('@'), "url must not hold a password; use an Authorization header");
+    ensure!(!authority.host().is_empty(), "url has no host");
+    check_port(&authority.as_str()[authority.host().len()..])?;
     Ok(uri)
+}
+
+/// The URL parser accepts a port it cannot use, and the request would then go to the default port.
+fn check_port(after_host: &str) -> Result<()> {
+    if after_host.is_empty() {
+        return Ok(());
+    }
+    let port = after_host.strip_prefix(':').and_then(|port| port.parse::<NonZeroU16>().ok());
+    ensure!(port.is_some(), "url has an invalid port; use a number from 1 to {}", u16::MAX);
+    Ok(())
 }
 
 #[cfg(test)]

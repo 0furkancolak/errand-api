@@ -28,8 +28,9 @@ pub fn check_syntax(template: &str) -> Result<()> {
     parse(template).map(drop)
 }
 
-pub fn has_variables(template: &str) -> bool {
-    template.contains(OPEN)
+/// The text before the first variable, or all of it when there is none.
+pub fn literal_start(template: &str) -> &str {
+    template.split_once(OPEN).map_or(template, |(literal, _)| literal)
 }
 
 pub fn is_variable_name(name: &str) -> bool {

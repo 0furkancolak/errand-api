@@ -33,6 +33,24 @@ fn rejects_bad_urls_without_echoing_them() {
 }
 
 #[test]
+fn rejects_a_port_that_does_not_exist() {
+    for url in ["http://h:99999/x", "http://h:80800", "http://h:0/", "http://h:/", "http://[::1]:70000/"] {
+        assert!(request(url).validate().unwrap_err().to_string().contains("invalid port"), "{url}");
+    }
+    for url in ["http://h:65535/x", "http://h", "http://[::1]:8080/", "http://[::1]/"] {
+        request(url).validate().unwrap();
+    }
+}
+
+#[test]
+fn checks_the_host_part_before_a_later_variable() {
+    assert!(request("http://h:99999/{{id}}").validate().is_err());
+    for url in ["http://h:80/{{id}}", "http://h:{{port}}/", "http://{{host}}/a", "{{scheme}}://h/"] {
+        request(url).validate().unwrap();
+    }
+}
+
+#[test]
 fn accepts_an_unfinished_url_with_variables() {
     request("{{base_url}}/users").validate().unwrap();
 }
