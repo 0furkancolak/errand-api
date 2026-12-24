@@ -1,0 +1,108 @@
+use std::io::Read;
+use std::net::TcpListener;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use anyhow::anyhow;
+use ureq::http::{HeaderMap, HeaderValue, StatusCode};
+
+use super::*;
+use crate::request::Method;
+use crate::transport::{Limits, Redirects};
+
+const PATIENCE: Duration = Duration::from_secs(10);
+
+fn client() -> Client {
+    Client::new(Limits { timeout: Duration::from_secs(60), max_response_bytes: 1000 }, Redirects::Show)
+}
+
+fn answer(status: u16, body: &[u8]) -> Answer {
+    let mut headers = HeaderMap::new();
+    headers.insert("set-cookie", HeaderValue::from_static("hunter2"));
+    headers.insert("x-a", HeaderValue::from_static("1"));
+    let status = StatusCode::from_u16(status).unwrap();
+    let body = body.to_vec();
+    Answer::from(&Response { status, headers, body, duration: Duration::from_millis(5), hops: Vec::new() })
+}
+
+#[test]
+fn shows_the_response_with_secrets_hidden() {
+    let answer = answer(200, br#"{"a":1}"#);
+    assert_eq!(answer.status, "200 OK (5 ms, 7 bytes)");
+    assert_eq!(answer.headers, "set-cookie: ***\nx-a: 1");
+    assert_eq!(answer.shown_body, "{\n  \"a\": 1\n}");
+    assert_eq!(answer.outcome, Outcome::Success);
+}
+
+#[test]
+fn grades_the_status() {
+    for (status, outcome) in [(204, Outcome::Success), (302, Outcome::Redirect), (404, Outcome::Error)] {
+        assert_eq!(answer(status, b"").outcome, outcome);
+    }
+}
+
+#[test]
+fn a_binary_body_is_only_mentioned() {
+    let answer = answer(200, b"\xff\x00");
+    assert!(answer.full_body.is_none() && answer.shown_body.is_empty());
+    assert!(answer.notes[0].contains("not text"));
+}
+
+#[test]
+fn a_huge_body_is_shown_in_part_and_kept_in_full() {
+    let body = "ş".repeat(MAX_SHOWN_BYTES);
+    let answer = answer(200, body.as_bytes());
+    assert!(answer.shown_body.len() <= MAX_SHOWN_BYTES + MAX_SHOWN_BYTES / 1000);
+    assert!(answer.shown_body.lines().all(|line| line.len() <= MAX_SHOWN_LINE));
+    assert_eq!(answer.full_body.unwrap(), body);
+    assert!(answer.notes[0].contains("first part"));
+}
+
+#[test]
+fn breaking_lines_loses_nothing() {
+    let text = format!("a\n{}\n\nb\n", "ş".repeat(MAX_SHOWN_LINE));
+    assert_eq!(break_long_lines(&text).replace('\n', ""), text.replace('\n', ""));
+    assert_eq!(break_long_lines("a\n\nb"), "a\n\nb");
+}
+
+#[test]
+fn only_the_awaited_answer_counts() {
+    let mut exchange = Exchange::default();
+    let first = exchange.start(client());
+    let second = exchange.start(client());
+    assert!(!exchange.finish(first, Ok(answer(200, b""))));
+    assert!(exchange.is_running());
+    assert!(exchange.finish(second, Err(anyhow!("host not found"))));
+    assert!(matches!(exchange.state(), State::Failed(message) if message == "host not found"));
+}
+
+#[test]
+fn an_answer_after_cancelling_is_ignored() {
+    let mut exchange = Exchange::default();
+    let ticket = exchange.start(client());
+    exchange.cancel();
+    assert!(!exchange.finish(ticket, Ok(answer(200, b""))));
+    assert!(matches!(exchange.state(), State::Cancelled));
+}
+
+#[test]
+fn cancelling_closes_the_connection_at_once() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let request = SavedRequest { method: Method::Get, url, headers: vec![], body: None, form: vec![] };
+    let mut exchange = Exchange::default();
+    let client = client();
+    exchange.start(client.clone());
+    let workspace = Workspace::open(Some(env!("CARGO_MANIFEST_DIR").into())).unwrap();
+    let (sender, result) = mpsc::channel();
+    thread::spawn(move || sender.send(perform(&client, &workspace, None, &request)).unwrap());
+
+    let (mut stream, _) = listener.accept().unwrap();
+    stream.set_read_timeout(Some(PATIENCE)).unwrap();
+    assert!(stream.read(&mut [0; 16]).unwrap() > 0);
+    exchange.cancel();
+    assert!(result.recv_timeout(PATIENCE).unwrap().is_err());
+    let mut rest = Vec::new();
+    stream.read_to_end(&mut rest).unwrap();
+}

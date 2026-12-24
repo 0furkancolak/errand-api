@@ -5,6 +5,8 @@ mod curl;
 mod display;
 mod env_file;
 mod form;
+#[cfg(feature = "gui")]
+mod gui;
 mod limited_read;
 mod mask;
 mod private_file;
