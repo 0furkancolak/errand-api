@@ -3,7 +3,9 @@
 HTTP isteklerini adıyla kaydeden, düzenleyen ve gönderen küçük bir araç (küçük Postman). Komut satırından veya isteğe bağlı
 pencereden kullanılabilir.
 
-![Solda kayıtlı istekler, sağda istek ve biçimli JSON yanıtı](docs/ekran.png)
+![Açık temada solda kayıtlı istekler, sağda istek ve renklendirilmiş JSON yanıtı](docs/ekran.png)
+
+![Aynı pencere koyu temada](docs/ekran-koyu.png)
 
 ## Ne yapar
 
@@ -20,7 +22,7 @@ pencereden kullanılabilir.
 Güncel kararlı Rust (1.101 ile denendi; pencere için daha eskisi yetmeyebilir) ve bir C derleyicisi gerekir (macOS'ta Xcode komut satırı araçları). Kurulum için depo klasöründe
 `cargo install --locked --path .` komutunu, pencereyi de istiyorsanız
 `cargo install --locked --features gui --path .` komutunu kullanabilirsiniz. Linux'ta pencere için ayrıca
-`libxkbcommon-x11-dev`, `libwayland-dev` ve bir Vulkan sürücüsü (`mesa-vulkan-drivers`) gerekir.
+`libxkbcommon-x11-dev`, `libwayland-dev`, `libfontconfig1-dev` ve bir Vulkan sürücüsü (`mesa-vulkan-drivers`) gerekir.
 
 Önce değişkenlerin durduğu `~/.config/errand-api/default.env` dosyasını oluşturabilirsiniz:
 
@@ -111,9 +113,12 @@ JSON gövdesi için `Content-Type` başlığı kendiliğinden eklenmez; örnekte
 | Sekme | Alanlar arasında geçer |
 | Cmd+W, Cmd+Q | Pencereyi kapatır ve programdan çıkar |
 
-- Ortam dosyası listesinde istek klasöründeki `.env` dosyaları görünür, "Other file…" ile başka dosya seçilebilir.
+- Ortam dosyası listesinde istek klasöründeki `.env` dosyaları görünür, klasör düğmesiyle başka dosya seçilebilir.
+- "Params" sekmesi adresin parametrelerini satır satır gösterir. Satır değişince adres, adres değişince satırlar güncellenir.
+- Üstteki arama kutusu istekleri adına, yöntemine ve adresine göre süzer.
+- Dar pencerede istek listesi gizlenir, sol üstteki düğmeyle veya arama yapınca açılır.
 - "Import curl" panodaki curl komutunu okur, "Copy as curl" isteği panoya kopyalar.
-- Gizli başlık değerleri nokta olarak görünür, göz düğmesiyle açılabilir. Yanıttaki gizli başlıklar hep `***` olur ve
+- Gizli başlık ve parametre değerleri nokta olarak görünür, göz düğmesiyle açılabilir. Yanıttaki gizli başlıklar hep `***` olur ve
   öyle kopyalanır.
 - Tema sistemin açık/koyu ayarını izler, sağ üstteki düğmeyle değiştirilebilir.
 - Kaydedilmemiş değişiklik varken başka isteğe geçilirse veya pencere kapatılırsa onay istenir.
@@ -163,9 +168,10 @@ body = '{"name": "Ada"}'
 | `transport.rs`, `transport/` | Gönderme, yönlendirme, sıkıştırma, süre ve boyut sınırı |
 | `curl.rs`, `curl/`, `shell_words.rs` | curl komutuna ve curl komutundan çevirme |
 | `display.rs`, `mask.rs` | Çıktı ve gizleme |
-| `gui.rs`, `gui/` | Pencere. `draft.rs` ve `exchange.rs` pencereden bağımsız durumdur, `view.rs` yalnızca çizer |
+| `gui.rs`, `gui/` | Pencere. `draft.rs`, `exchange.rs`, `query.rs` ve `request_list.rs` pencereden bağımsız durumdur, `view/` yalnızca çizer |
 
 Testler gerçek programı `127.0.0.1` üzerinde, sistemin seçtiği portu dinleyen sahte bir sunucuyla çalıştırır.
+Penceredeki simgeler [Lucide](https://lucide.dev) kümesindendir (ISC lisansı) ve programa gömülüdür.
 Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 
 ## Sınırlar
@@ -176,8 +182,8 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 - Pencere Linux'ta sanal ekranda (Xvfb) elle denendi. **Mac'te hiç açılmadı**; menü, Cmd kısayolları, sistem teması ve
   dosya seçme penceresi orada denenmedi. Wayland oturumunda da denenmedi. Dosya seçme penceresinin Linux'ta yalnızca
   bulunamadığı durumdaki hatası denendi. Görünümün otomatik testi yoktur.
-- Pencere yanıtın en çok ilk 1 MiB'lık bölümünü gösterir ve çok uzun satırları böler; Copy gövdenin tamamını alır. JSON renklendirmesi yoktur.
-- Pencerede form alanlarının ve adresin içindeki gizli değerler maskelenmez. Pencere açıkken komut satırından
+- Pencere yanıtın en çok ilk 1 MiB'lık bölümünü gösterir ve çok uzun satırları böler; Copy gövdenin tamamını alır.
+- Pencerenin adres kutusuna açık yazılmış gizli değer görünür. Gövde de maskelenmez. Ad gizli görünüyorsa form alanı maskelenir. Pencere açıkken komut satırından
   yapılan kayıtlar, pencerede bir istek kaydedilene veya yeniden açılana kadar listede görünmez.
 - İptal, ad çözümlemeyi ve bağlantı kurmayı yarıda kesmez; pencere hemen boşa çıkar, bağlantı denemesi arka planda
   `--timeout` dolana kadar sürebilir.

@@ -22,6 +22,9 @@ HTTP isteği kaydeder ve gönderir (küçük Postman).
 - Response status, duration, headers and pretty JSON, with search and copy.
 - Sensitive headers are masked here too. The window and the command line share their logic.
 - Sending and formatting never block the window. Closing it or pressing Cmd+Q ends the program.
+- Looks like a modern desktop app: toolbar, sidebar with method badges, cards, status badges, icons, highlighted JSON, and
+  designed empty, loading and error states.
+- Address parameters can be edited as rows. The request list can be searched.
 - Light and dark theme, keyboard use, usable in a small window. The state logic is tested without a window.
 
 ## Done
