@@ -89,7 +89,8 @@ body = '{"name": "Ada"}'
 - Yanıt gövdesi standart çıktıya, geri kalan her şey standart hataya gider. `errand-api send x | jq .id` ve
   `errand-api send x > dosya` bu sayede çalışır.
 - Maskeleme ada bakar: `authorization`, `cookie`, `token`, `secret`, `password`, `api-key` gibi parçalar içeren
-  başlıklar ve adres parametreleri gizlenir.
+  başlıklar ve adres parametreleri gizlenir. Gizli değerin nerede bittiği kesin bilinemediği için adresin ilk gizli
+  parametreden sonraki bölümü de gösterilmez.
 - `--timeout` ad çözümlemeden gövdenin son baytına kadar bütün süreyi kapsar.
 - Kayıt önce geçici dosyaya yazılır, sonra adı değiştirilir. Yarıda kesilen kayıt eski dosyayı bozmaz. Dosyaları
   yalnızca sahibi okuyabilir.
