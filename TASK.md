@@ -1,4 +1,4 @@
-# api-client
+# errand-api
 
 HTTP isteği kaydeder ve gönderir (küçük Postman).
 
