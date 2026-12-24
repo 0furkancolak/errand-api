@@ -1,10 +1,11 @@
 //! What the response side of the window shows, from sending to the answer.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::Result;
 
-use crate::display::{escape_controls, header_lines, pretty_json, status_line};
+use crate::display::{escape_controls, header_lines, pretty_json};
 use crate::request::SavedRequest;
 use crate::transport::{Client, Response};
 use crate::workspace::Workspace;
@@ -36,12 +37,16 @@ pub struct Ticket(u64);
 
 #[derive(Debug)]
 pub struct Answer {
+    /// The code with its name, like `200 OK`.
     pub status: String,
+    pub duration: String,
+    pub size: String,
     pub outcome: Outcome,
     /// Redirects that were followed, and remarks about the body.
     pub notes: Vec<String>,
     pub headers: String,
     pub shown_body: String,
+    pub body_kind: BodyKind,
     /// The whole body as text, or `None` when it is binary.
     pub full_body: Option<String>,
 }
@@ -51,6 +56,13 @@ pub enum Outcome {
     Success,
     Redirect,
     Error,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BodyKind {
+    Json,
+    Text,
+    Binary,
 }
 
 impl Exchange {
@@ -118,9 +130,7 @@ impl From<&Response> for Answer {
         let hops = response.hops.iter();
         let mut notes: Vec<String> =
             hops.map(|hop| format!("{}, continued at {}", hop.status, hop.masked_target)).collect();
-        let full_body = pretty_json(&response.body)
-            .or_else(|| String::from_utf8(response.body.clone()).ok())
-            .map(|text| text.replace("\r\n", "\n"));
+        let (body_kind, full_body) = read_body(&response.body);
         let shown_body = match &full_body {
             Some(text) => {
                 let shown = first_bytes(text, MAX_SHOWN_BYTES);
@@ -137,11 +147,14 @@ impl From<&Response> for Answer {
             }
         };
         Self {
-            status: status_line(response),
+            status: response.status.to_string(),
+            duration: format_duration(response.duration),
+            size: format_size(response.body.len()),
             outcome: Outcome::from(response.status),
             notes,
             headers: header_lines(response).collect::<Vec<_>>().join("\n"),
             shown_body,
+            body_kind,
             full_body,
         }
     }
@@ -156,6 +169,36 @@ impl From<ureq::http::StatusCode> for Outcome {
         } else {
             Self::Success
         }
+    }
+}
+
+fn read_body(body: &[u8]) -> (BodyKind, Option<String>) {
+    if let Some(json) = pretty_json(body) {
+        return (BodyKind::Json, Some(json));
+    }
+    match String::from_utf8(body.to_vec()) {
+        Ok(text) => (BodyKind::Text, Some(text.replace("\r\n", "\n"))),
+        Err(_) => (BodyKind::Binary, None),
+    }
+}
+
+fn format_duration(duration: Duration) -> String {
+    if duration < Duration::from_secs(1) {
+        format!("{} ms", duration.as_millis())
+    } else {
+        format!("{:.2} s", duration.as_secs_f64())
+    }
+}
+
+fn format_size(bytes: usize) -> String {
+    const KILOBYTE: usize = 1000;
+    const MEGABYTE: usize = 1000 * KILOBYTE;
+    if bytes < KILOBYTE {
+        format!("{bytes} B")
+    } else if bytes < MEGABYTE {
+        format!("{:.1} KB", bytes as f64 / KILOBYTE as f64)
+    } else {
+        format!("{:.1} MB", bytes as f64 / MEGABYTE as f64)
     }
 }
 

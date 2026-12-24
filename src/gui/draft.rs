@@ -22,7 +22,7 @@ pub struct Draft {
 }
 
 impl Row {
-    fn is_blank(&self) -> bool {
+    pub fn is_blank(&self) -> bool {
         self.name.trim().is_empty() && self.value.is_empty()
     }
 }

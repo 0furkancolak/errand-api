@@ -13,11 +13,6 @@ const FIELD_CONTEXT: &str = "Workbench > Input";
 pub const LIST_CONTEXT: &str = "RequestList";
 
 #[cfg(target_os = "macos")]
-pub const HINT: &str = "Cmd+Enter send, Cmd+S save, Cmd+N new, Alt+Up/Down switch";
-#[cfg(not(target_os = "macos"))]
-pub const HINT: &str = "Ctrl+Enter send, Ctrl+S save, Ctrl+N new, Alt+Up/Down switch";
-
-#[cfg(target_os = "macos")]
 macro_rules! main_modifier {
     ($key:literal) => {
         concat!("cmd-", $key)

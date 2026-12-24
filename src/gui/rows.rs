@@ -1,21 +1,30 @@
 //! An editable list of names and values, used for headers and for form fields.
 
 use gpui::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Window, div, px,
+    AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled, Subscription,
+    Window, div, px,
 };
+use gpui_component::Sizable;
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::input::{Input, InputEvent, InputState};
-use gpui_component::{IconName, Sizable};
+use gpui_kit_assets::IconName;
 
 use super::draft::Row;
 use super::file_dialog::choose_file;
+use super::theme::BODY;
 use crate::mask::is_sensitive;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum RowKind {
+    Parameter,
     Header,
     FormField,
 }
+
+/// The user changed a row. Rows set by the program do not count.
+pub struct RowsEdited;
+
+impl EventEmitter<RowsEdited> for RowList {}
 
 pub struct RowList {
     kind: RowKind,
@@ -31,6 +40,7 @@ struct RowInputs {
 impl RowKind {
     fn placeholders(self) -> (&'static str, &'static str) {
         match self {
+            Self::Parameter => ("Parameter", "Value or {{variable}}"),
             Self::Header => ("Header", "Value or {{variable}}"),
             Self::FormField => ("Field", "Text, or @path of a file"),
         }
@@ -38,6 +48,7 @@ impl RowKind {
 
     fn add_label(self) -> &'static str {
         match self {
+            Self::Parameter => "Add parameter",
             Self::Header => "Add header",
             Self::FormField => "Add field",
         }
@@ -76,6 +87,7 @@ impl RowList {
         if self.rows.is_empty() {
             self.add(window, cx);
         }
+        cx.emit(RowsEdited);
         cx.notify();
     }
 
@@ -94,11 +106,13 @@ impl RowList {
             if matches!(event, InputEvent::Change) {
                 let is_secret = is_sensitive(&name.read(cx).value());
                 masked_value.update(cx, |value, cx| value.set_masked(is_secret, window, cx));
+                cx.emit(RowsEdited);
                 cx.notify();
             }
         });
         let value_changes = cx.subscribe(&value, |_, _, event, cx| {
             if matches!(event, InputEvent::Change) {
+                cx.emit(RowsEdited);
                 cx.notify();
             }
         });
@@ -118,8 +132,8 @@ impl RowList {
     fn render_row(&self, index: usize, row: &RowInputs, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let is_secret = is_sensitive(&row.name.read(cx).value());
         let (name_hint, _) = self.kind.placeholders();
-        let name = Input::new(&row.name).small().aria_label(format!("{name_hint} name"));
-        let mut value = Input::new(&row.value).small().aria_label(format!("{name_hint} value"));
+        let name = Input::new(&row.name).text_size(BODY).aria_label(format!("{name_hint} name"));
+        let mut value = Input::new(&row.value).text_size(BODY).aria_label(format!("{name_hint} value"));
         if is_secret {
             value = value.mask_toggle();
         }
@@ -137,10 +151,10 @@ impl RowList {
         }
         line.child(
             Button::new(("remove-row", index))
-                .small()
                 .ghost()
                 .icon(IconName::Close)
                 .accessibility_label("Remove")
+                .tooltip("Remove")
                 .on_click(cx.listener(move |list, _, window, cx| list.remove(index, window, cx))),
         )
     }
@@ -152,7 +166,10 @@ impl Render for RowList {
             self.rows.iter().enumerate().map(|(index, row)| self.render_row(index, row, cx)).collect();
         let add = Button::new("add-row")
             .small()
+            .ghost()
+            .icon(IconName::Plus)
             .label(self.kind.add_label())
+            .text_size(BODY)
             .on_click(cx.listener(|list, _, window, cx| list.add(window, cx)));
         div().flex().flex_col().gap_2().children(rows).child(div().flex().child(add))
     }

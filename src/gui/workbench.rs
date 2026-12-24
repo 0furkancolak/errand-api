@@ -5,17 +5,19 @@ use std::path::PathBuf;
 use anyhow::Result;
 use gpui::{AppContext, ClipboardItem, Context, Entity, FocusHandle, SharedString, Subscription, Window};
 use gpui_component::button::ButtonVariant;
-use gpui_component::input::{EditorState, InputEvent, InputState, TextareaState};
+use gpui_component::input::{EditorState, InputEvent, InputState};
+use gpui_component::notification::Notification;
 use gpui_component::select::SelectState;
 use gpui_component::{IndexPath, Theme, ThemeMode, WindowExt};
 
 use super::draft::Draft;
-use super::exchange::{Exchange, State, perform};
+use super::exchange::{Answer, BodyKind, Exchange, State, perform};
 use super::file_dialog::choose_file;
-use super::rows::{RowKind, RowList};
+use super::query;
+use super::request_list::{Entry, matching};
+use super::rows::{RowKind, RowList, RowsEdited};
 use crate::cli::SendOptions;
 use crate::curl::{self, Noted};
-use crate::mask::mask_url;
 use crate::request::{Method, SavedRequest};
 use crate::store::{IfExists, RequestName};
 use crate::transport::Client;
@@ -23,6 +25,9 @@ use crate::workspace::Workspace;
 
 pub const METHODS: [Method; 7] =
     [Method::Get, Method::Post, Method::Put, Method::Patch, Method::Delete, Method::Head, Method::Options];
+
+const JSON: &str = "json";
+const PLAIN: &str = "text";
 
 pub type Choices = SelectState<Vec<SharedString>>;
 
@@ -35,17 +40,12 @@ pub struct Workbench {
     pub(super) env: Entity<Choices>,
     pub(super) exchange: Exchange,
     pub(super) response: ResponseView,
-    pub(super) message: Option<Message>,
+    pub(super) filter: Entity<InputState>,
+    pub(super) drawer: Drawer,
+    pub(super) focus: FocusHandle,
     pub(super) list_focus: FocusHandle,
     workspace: Workspace,
     _subscriptions: Vec<Subscription>,
-}
-
-/// A line of the request list.
-pub struct Entry {
-    pub name: RequestName,
-    pub method: SharedString,
-    pub masked_url: SharedString,
 }
 
 pub struct Selected {
@@ -57,8 +57,9 @@ pub struct RequestEditor {
     pub name: Entity<InputState>,
     pub method: Entity<Choices>,
     pub url: Entity<InputState>,
+    pub parameters: Entity<RowList>,
     pub headers: Entity<RowList>,
-    pub body: Entity<TextareaState>,
+    pub body: Entity<EditorState>,
     pub form: Entity<RowList>,
     pub tab: EditorTab,
 }
@@ -71,6 +72,7 @@ pub struct ResponseView {
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum EditorTab {
+    Parameters,
     Headers,
     Body,
     Form,
@@ -82,15 +84,11 @@ pub enum ResponseTab {
     Headers,
 }
 
-pub struct Message {
-    pub text: SharedString,
-    pub kind: MessageKind,
-}
-
+/// Whether the request list lies over the content in a narrow window.
 #[derive(Clone, Copy, PartialEq)]
-pub enum MessageKind {
-    Info,
-    Error,
+pub enum Drawer {
+    Closed,
+    Open,
 }
 
 #[derive(Clone, Copy)]
@@ -113,13 +111,14 @@ impl RequestEditor {
     fn new(window: &mut Window, cx: &mut Context<Workbench>) -> Self {
         let methods: Vec<SharedString> = METHODS.iter().map(|method| method.to_string().into()).collect();
         Self {
-            name: cx.new(|cx| InputState::new(window, cx).placeholder("Name")),
+            name: cx.new(|cx| InputState::new(window, cx).placeholder("Untitled request")),
             method: cx.new(|cx| SelectState::new(methods, Some(IndexPath::new(0)), window, cx)),
             url: cx.new(|cx| InputState::new(window, cx).placeholder("https://… or {{base_url}}/…")),
+            parameters: cx.new(|cx| RowList::new(RowKind::Parameter, window, cx)),
             headers: cx.new(|cx| RowList::new(RowKind::Header, window, cx)),
-            body: cx.new(|cx| TextareaState::new(window, cx).placeholder("Request body")),
+            body: cx.new(|cx| new_editor(JSON, window, cx).placeholder("Request body")),
             form: cx.new(|cx| RowList::new(RowKind::FormField, window, cx)),
-            tab: EditorTab::Headers,
+            tab: EditorTab::Parameters,
         }
     }
 
@@ -139,6 +138,7 @@ impl RequestEditor {
         self.name.update(cx, |input, cx| input.set_value(name.to_owned(), window, cx));
         self.method.update(cx, |select, cx| select.set_selected_index(row.map(IndexPath::new), window, cx));
         self.url.update(cx, |input, cx| input.set_value(draft.url.clone(), window, cx));
+        self.parameters.update(cx, |list, cx| list.set(&query::parameters(&draft.url), window, cx));
         self.headers.update(cx, |list, cx| list.set(&draft.headers, window, cx));
         self.body.update(cx, |input, cx| input.set_value(draft.body.clone(), window, cx));
         self.form.update(cx, |list, cx| list.set(&draft.form, window, cx));
@@ -146,17 +146,31 @@ impl RequestEditor {
             EditorTab::Form
         } else if !draft.body.is_empty() {
             EditorTab::Body
-        } else {
+        } else if !draft.headers.is_empty() {
             EditorTab::Headers
+        } else {
+            EditorTab::Parameters
         };
+    }
+
+    /// The address and the parameters show the same thing, so each follows the other.
+    fn read_parameters(&self, window: &mut Window, cx: &mut Context<Workbench>) {
+        let rows = query::parameters(&self.url.read(cx).value());
+        self.parameters.update(cx, |list, cx| list.set(&rows, window, cx));
+    }
+
+    fn write_parameters(&self, window: &mut Window, cx: &mut Context<Workbench>) {
+        let rows = self.parameters.read(cx).rows(cx);
+        let url = query::with_parameters(&self.url.read(cx).value(), &rows);
+        self.url.update(cx, |input, cx| input.set_value(url, window, cx));
     }
 }
 
 impl ResponseView {
     fn new(window: &mut Window, cx: &mut Context<Workbench>) -> Self {
         Self {
-            body: cx.new(|cx| EditorState::new(window, cx).folding(false)),
-            headers: cx.new(|cx| EditorState::new(window, cx).folding(false)),
+            body: cx.new(|cx| new_editor(PLAIN, window, cx)),
+            headers: cx.new(|cx| new_editor(PLAIN, window, cx)),
             tab: ResponseTab::Body,
         }
     }
@@ -168,10 +182,22 @@ impl ResponseView {
         }
     }
 
-    fn show(&self, body: String, headers: String, window: &mut Window, cx: &mut Context<Workbench>) {
-        self.body.update(cx, |editor, cx| editor.set_value(body, window, cx));
-        self.headers.update(cx, |editor, cx| editor.set_value(headers, window, cx));
+    fn clear(&mut self) {
+        // The old text stays in memory only until the next answer is shown.
+        self.tab = ResponseTab::Body;
     }
+
+    /// The language of an editor is fixed, so the body gets a new one.
+    fn show(&mut self, answer: &Answer, window: &mut Window, cx: &mut Context<Workbench>) {
+        let language = if answer.body_kind == BodyKind::Json { JSON } else { PLAIN };
+        let body = answer.shown_body.clone();
+        self.body = cx.new(|cx| new_editor(language, window, cx).default_value(body));
+        self.headers.update(cx, |editor, cx| editor.set_value(answer.headers.clone(), window, cx));
+    }
+}
+
+fn new_editor(language: &'static str, window: &mut Window, cx: &mut Context<EditorState>) -> EditorState {
+    EditorState::new(window, cx).language(language).folding(false)
 }
 
 impl Workbench {
@@ -182,16 +208,33 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Self {
         let editor = RequestEditor::new(window, cx);
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Search requests"));
         let env = cx.new(|cx| SelectState::new(Vec::new(), None, window, cx));
         let subscriptions = vec![
+            // Without a focused element the window would no longer react to shortcuts.
+            cx.on_focus_lost(window, |workbench, window, cx| workbench.focus.focus(window, cx)),
             cx.observe_window_appearance(window, |_, window, cx| {
                 Theme::sync_system_appearance(Some(window), cx)
             }),
             cx.subscribe_in(&editor.url, window, |workbench, _, event, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
-                    workbench.send(window, cx);
+                match event {
+                    InputEvent::PressEnter { .. } => workbench.send(window, cx),
+                    InputEvent::Change => workbench.editor.read_parameters(window, cx),
+                    _ => {}
                 }
                 cx.notify();
+            }),
+            cx.subscribe_in(&editor.parameters, window, |workbench, _, _: &RowsEdited, window, cx| {
+                workbench.editor.write_parameters(window, cx);
+                cx.notify();
+            }),
+            cx.observe(&editor.name, |_, _, cx| cx.notify()),
+            cx.subscribe(&filter, |workbench, _, event, cx| {
+                if matches!(event, InputEvent::Change) {
+                    // In a narrow window the matches would be hidden otherwise.
+                    workbench.drawer = Drawer::Open;
+                    cx.notify();
+                }
             }),
             cx.observe(&editor.headers, |_, _, cx| cx.notify()),
             cx.observe(&editor.form, |_, _, cx| cx.notify()),
@@ -206,12 +249,14 @@ impl Workbench {
             env,
             exchange: Exchange::default(),
             response: ResponseView::new(window, cx),
-            message: None,
+            filter,
+            drawer: Drawer::Closed,
+            focus: cx.focus_handle(),
             list_focus: cx.focus_handle(),
             workspace,
             _subscriptions: subscriptions,
         };
-        workbench.reload(cx);
+        workbench.reload(window, cx);
         workbench.refresh_env_files(window, cx);
         if let Some(first) = workbench.entries.first() {
             workbench.open(first.name.clone(), window, cx);
@@ -227,42 +272,15 @@ impl Workbench {
             || self.editor.draft(cx).differs_from(saved.map(|selected| &selected.request))
     }
 
-    fn reload(&mut self, cx: &mut Context<Self>) {
+    fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let store = self.workspace.store();
-        let names = self.report(store.names(), cx).unwrap_or_default();
+        let names = report(store.names(), window, cx).unwrap_or_default();
         self.entries.clear();
         for name in names {
-            if let Some(request) = self.report(store.load(&name), cx) {
-                let method = request.method.to_string().into();
-                self.entries.push(Entry { name, method, masked_url: mask_url(&request.url).into() });
+            if let Some(request) = report(store.load(&name), window, cx) {
+                self.entries.push(Entry::new(name, &request));
             }
         }
-        cx.notify();
-    }
-
-    /// Shows an error in the window and turns it into `None`.
-    fn report<T>(&mut self, result: Result<T>, cx: &mut Context<Self>) -> Option<T> {
-        match result {
-            Ok(value) => Some(value),
-            Err(error) => {
-                self.show_message(MessageKind::Error, format!("{error:#}"), cx);
-                None
-            }
-        }
-    }
-
-    fn show_message(&mut self, kind: MessageKind, text: String, cx: &mut Context<Self>) {
-        self.message = Some(Message { text: text.into(), kind });
-        cx.notify();
-    }
-
-    fn show_done(&mut self, text: &str, notes: Vec<String>, cx: &mut Context<Self>) {
-        let text = std::iter::once(text.to_owned()).chain(notes).collect::<Vec<_>>().join(". ");
-        self.show_message(MessageKind::Info, text, cx);
-    }
-
-    pub fn dismiss_message(&mut self, cx: &mut Context<Self>) {
-        self.message = None;
         cx.notify();
     }
 
@@ -281,7 +299,7 @@ impl Workbench {
             Step::StartNew => self.show_new(&Draft::default(), window, cx),
             Step::ShowImported(imported) => {
                 self.show_new(&Draft::from(&imported.value), window, cx);
-                self.show_done("Imported; give it a name to save it", imported.notes, cx);
+                show_done("Imported; give it a name to save it".to_owned(), imported.notes, window, cx);
             }
             Step::Delete(name) => self.delete_now(&name, window, cx),
             Step::Close => window.remove_window(),
@@ -292,6 +310,20 @@ impl Workbench {
         self.leave_draft(Step::Close, window, cx);
     }
 
+    pub fn visible_entries(&self, cx: &gpui::App) -> Vec<usize> {
+        matching(&self.entries, &self.filter.read(cx).value())
+    }
+
+    pub fn clear_filter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.filter.update(cx, |input, cx| input.set_value("", window, cx));
+        cx.notify();
+    }
+
+    pub fn toggle_drawer(&mut self, cx: &mut Context<Self>) {
+        self.drawer = if self.drawer == Drawer::Open { Drawer::Closed } else { Drawer::Open };
+        cx.notify();
+    }
+
     pub fn select(&mut self, name: RequestName, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected.as_ref().is_some_and(|selected| selected.name == name) {
             return;
@@ -300,33 +332,34 @@ impl Workbench {
     }
 
     pub fn select_neighbour(&mut self, direction: Direction, window: &mut Window, cx: &mut Context<Self>) {
-        let current = self
-            .selected
-            .as_ref()
-            .and_then(|selected| self.entries.iter().position(|entry| entry.name == selected.name));
-        let next = match (current, direction) {
-            (None, _) => 0,
-            (Some(index), Direction::Previous) => index.saturating_sub(1),
-            (Some(index), Direction::Next) => index + 1,
+        let visible = self.visible_entries(cx);
+        let is_selected = |&index: &usize| {
+            self.selected.as_ref().is_some_and(|selected| selected.name == self.entries[index].name)
         };
-        if let Some(entry) = self.entries.get(next) {
+        let next = match (visible.iter().position(is_selected), direction) {
+            (None, _) => 0,
+            (Some(position), Direction::Previous) => position.saturating_sub(1),
+            (Some(position), Direction::Next) => position + 1,
+        };
+        if let Some(&index) = visible.get(next) {
+            let entry = &self.entries[index];
             self.select(entry.name.clone(), window, cx);
         }
     }
 
     fn open(&mut self, name: RequestName, window: &mut Window, cx: &mut Context<Self>) {
         let loaded = self.workspace.store().load(&name);
-        if let Some(request) = self.report(loaded, cx) {
+        if let Some(request) = report(loaded, window, cx) {
+            self.drawer = Drawer::Closed;
             self.editor.show(name.as_str(), &Draft::from(&request), window, cx);
             self.selected = Some(Selected { name, request });
-            self.clear_response(window, cx);
+            self.clear_response(cx);
         }
     }
 
-    fn clear_response(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.message = None;
+    fn clear_response(&mut self, cx: &mut Context<Self>) {
         self.exchange.clear();
-        self.response.show(String::new(), String::new(), window, cx);
+        self.response.clear();
         cx.notify();
     }
 
@@ -335,19 +368,20 @@ impl Workbench {
     }
 
     fn show_new(&mut self, draft: &Draft, window: &mut Window, cx: &mut Context<Self>) {
+        self.drawer = Drawer::Closed;
         self.selected = None;
         self.editor.show("", draft, window, cx);
-        self.clear_response(window, cx);
+        self.clear_response(cx);
         self.editor.name.update(cx, |input, cx| input.focus(window, cx));
     }
 
     pub fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let saved = self.try_save(cx);
-        if let Some(selected) = self.report(saved, cx) {
-            self.show_message(MessageKind::Info, format!("Saved {}", selected.name), cx);
+        if let Some(selected) = report(saved, window, cx) {
+            show_done(format!("Saved {}", selected.name), Vec::new(), window, cx);
             self.selected = Some(selected);
             self.show_what_was_saved(window, cx);
-            self.reload(cx);
+            self.reload(window, cx);
         }
     }
 
@@ -382,40 +416,40 @@ impl Workbench {
 
     fn delete_now(&mut self, name: &RequestName, window: &mut Window, cx: &mut Context<Self>) {
         let deleted = self.workspace.store().delete(name);
-        if self.report(deleted, cx).is_some() {
+        if report(deleted, window, cx).is_some() {
             self.show_new(&Draft::default(), window, cx);
-            self.show_message(MessageKind::Info, format!("Deleted {name}"), cx);
-            self.reload(cx);
+            show_done(format!("Deleted {name}"), Vec::new(), window, cx);
+            self.reload(window, cx);
         }
     }
 
     pub fn import_from_clipboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let command = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
         if command.trim().is_empty() {
-            return self.show_message(MessageKind::Error, "Copy a curl command first".to_owned(), cx);
+            return show_error("Copy a curl command first".to_owned(), window, cx);
         }
         let imported = curl::import(&command);
-        if let Some(imported) = self.report(imported, cx) {
+        if let Some(imported) = report(imported, window, cx) {
             self.leave_draft(Step::ShowImported(imported), window, cx);
         }
     }
 
-    pub fn copy_as_curl(&mut self, cx: &mut Context<Self>) {
+    pub fn copy_as_curl(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let request = self.editor.draft(cx).to_request();
-        if let Some(request) = self.report(request, cx) {
+        if let Some(request) = report(request, window, cx) {
             let exported = curl::export(&request);
             cx.write_to_clipboard(ClipboardItem::new_string(exported.value));
-            self.show_done("Copied as curl", exported.notes, cx);
+            show_done("Copied as curl".to_owned(), exported.notes, window, cx);
         }
     }
 
     /// Sends what is in the editor, saved or not.
     pub fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let request = self.editor.draft(cx).to_request();
-        let Some(request) = self.report(request, cx) else { return };
+        let Some(request) = report(request, window, cx) else { return };
         let env = self.chosen_env_file(cx);
         let client = Client::new(self.options.limits(), self.options.redirects());
-        self.clear_response(window, cx);
+        self.clear_response(cx);
         let ticket = self.exchange.start(client.clone());
 
         let workspace = self.workspace.clone();
@@ -439,12 +473,12 @@ impl Workbench {
 
     fn show_answer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let State::Answered(answer) = self.exchange.state() {
-            self.response.show(answer.shown_body.clone(), answer.headers.clone(), window, cx);
+            self.response.show(answer, window, cx);
         }
         cx.notify();
     }
 
-    pub fn copy_response(&mut self, cx: &mut Context<Self>) {
+    pub fn copy_response(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(answer) = self.exchange.answer() else { return };
         let text = match self.response.tab {
             ResponseTab::Body => answer.full_body.clone(),
@@ -452,7 +486,7 @@ impl Workbench {
         };
         if let Some(text) = text {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
-            self.show_done("Copied", Vec::new(), cx);
+            show_done("Copied".to_owned(), Vec::new(), window, cx);
         }
     }
 
@@ -530,4 +564,26 @@ fn confirm(question: &str, yes: &'static str, step: Step, window: &mut Window, c
             },
         )
     });
+}
+
+/// Shows an error in the window and turns it into `None`.
+fn report<T>(result: Result<T>, window: &mut Window, cx: &mut Context<Workbench>) -> Option<T> {
+    match result {
+        Ok(value) => Some(value),
+        Err(error) => {
+            show_error(format!("{error:#}"), window, cx);
+            None
+        }
+    }
+}
+
+fn show_error(text: String, window: &mut Window, cx: &mut Context<Workbench>) {
+    window.push_notification(Notification::error(text), cx);
+}
+
+/// Remarks need time to read, so they stay until they are closed.
+fn show_done(text: String, notes: Vec<String>, window: &mut Window, cx: &mut Context<Workbench>) {
+    let has_notes = !notes.is_empty();
+    let text = std::iter::once(text).chain(notes).collect::<Vec<_>>().join(". ");
+    window.push_notification(Notification::success(text).autohide(!has_notes), cx);
 }

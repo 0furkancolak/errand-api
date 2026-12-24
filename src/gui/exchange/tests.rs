@@ -29,7 +29,8 @@ fn answer(status: u16, body: &[u8]) -> Answer {
 #[test]
 fn shows_the_response_with_secrets_hidden() {
     let answer = answer(200, br#"{"a":1}"#);
-    assert_eq!(answer.status, "200 OK (5 ms, 7 bytes)");
+    assert_eq!((&*answer.status, &*answer.duration, &*answer.size), ("200 OK", "5 ms", "7 B"));
+    assert_eq!(answer.body_kind, BodyKind::Json);
     assert_eq!(answer.headers, "set-cookie: ***\nx-a: 1");
     assert_eq!(answer.shown_body, "{\n  \"a\": 1\n}");
     assert_eq!(answer.outcome, Outcome::Success);
@@ -105,4 +106,17 @@ fn cancelling_closes_the_connection_at_once() {
     assert!(result.recv_timeout(PATIENCE).unwrap().is_err());
     let mut rest = Vec::new();
     stream.read_to_end(&mut rest).unwrap();
+}
+
+#[test]
+fn shows_long_times_and_large_sizes_in_larger_units() {
+    assert_eq!(format_duration(Duration::from_millis(999)), "999 ms");
+    assert_eq!(format_duration(Duration::from_millis(1240)), "1.24 s");
+    assert_eq!([0, 999, 1500, 8_697_780].map(format_size), ["0 B", "999 B", "1.5 KB", "8.7 MB"]);
+}
+
+#[test]
+fn tells_text_and_binary_bodies_apart() {
+    assert_eq!(answer(200, b"plain").body_kind, BodyKind::Text);
+    assert_eq!(answer(200, b"\xff\x00").body_kind, BodyKind::Binary);
 }

@@ -4,7 +4,10 @@ mod draft;
 mod exchange;
 mod file_dialog;
 mod keys;
+mod query;
+mod request_list;
 mod rows;
+mod theme;
 mod view;
 mod workbench;
 
@@ -37,8 +40,11 @@ actions!(
 );
 
 pub fn run(workspace: Workspace, options: SendOptions) -> Result<()> {
-    gpui_platform::application().with_assets(gpui_kit_assets::Assets).run(move |cx: &mut App| {
+    gpui_platform::application().with_assets(theme::Icons).run(move |cx: &mut App| {
         gpui_component::init(cx);
+        if let Err(error) = theme::install(cx) {
+            eprintln!("warning: using the standard colors: {error:#}");
+        }
         cx.bind_keys(keys::bindings());
         quit_with_the_window(cx);
         open_window(workspace, options, cx);
@@ -68,7 +74,7 @@ fn quit_with_the_window(cx: &mut App) {
 fn open_window(workspace: Workspace, options: SendOptions, cx: &mut App) {
     let window_options = WindowOptions {
         titlebar: Some(TitlebarOptions { title: Some("errand-api".into()), ..Default::default() }),
-        window_min_size: Some(size(px(560.), px(420.))),
+        window_min_size: Some(size(px(640.), px(500.))),
         app_id: Some("errand-api".to_owned()),
         ..Default::default()
     };
