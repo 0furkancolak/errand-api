@@ -20,8 +20,8 @@ impl Workspace {
     }
 
     pub fn command(&self, args: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_api-client"));
-        command.env("API_CLIENT_DIR", &self.dir).args(args);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_errand-api"));
+        command.env("ERRAND_API_DIR", &self.dir).args(args);
         for variable in PROXY_VARIABLES {
             command.env_remove(variable);
         }

@@ -32,7 +32,7 @@ pub fn run(cli: Cli) -> Result<()> {
 
 fn default_dir() -> Result<PathBuf> {
     let home = std::env::home_dir().context("home folder not found; pass --dir")?;
-    Ok(home.join(".config").join("api-client"))
+    Ok(home.join(".config").join("errand-api"))
 }
 
 fn save(store: &RequestStore, args: SaveArgs) -> Result<()> {

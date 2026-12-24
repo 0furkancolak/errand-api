@@ -1,4 +1,4 @@
-# api-client
+# errand-api
 
 HTTP isteklerini adıyla kaydeden, listeleyen, gönderen ve silen küçük bir komut satırı aracı (küçük Postman).
 
@@ -15,7 +15,7 @@ HTTP isteklerini adıyla kaydeden, listeleyen, gönderen ve silen küçük bir k
 Güncel kararlı Rust (1.97 ile denendi) ve bir C derleyicisi gerekir (macOS'ta Xcode komut satırı araçları). Kurulum için depo klasöründe
 `cargo install --locked --path .` komutunu kullanabilirsiniz.
 
-Önce değişkenlerin durduğu `~/.config/api-client/default.env` dosyasını oluşturabilirsiniz:
+Önce değişkenlerin durduğu `~/.config/errand-api/default.env` dosyasını oluşturabilirsiniz:
 
 ```
 # Yorum satırı
@@ -26,16 +26,16 @@ token=demo-token
 Ardından istek kaydedilip gönderilebilir:
 
 ```console
-$ api-client save create-user '{{base_url}}/users' \
+$ errand-api save create-user '{{base_url}}/users' \
     -H 'Content-Type: application/json' \
     -H 'Authorization: Bearer {{token}}' \
     -d '{"name": "Ada"}'
-Saved create-user to /Users/ada/.config/api-client/requests/create-user.toml
+Saved create-user to /Users/ada/.config/errand-api/requests/create-user.toml
 
-$ api-client list
+$ errand-api list
 create-user  POST     {{base_url}}/users
 
-$ api-client send create-user
+$ errand-api send create-user
 > POST {{base_url}}/users
 > Content-Type: application/json
 > Authorization: ***
@@ -54,7 +54,7 @@ $ api-client send create-user
   ]
 }
 
-$ api-client delete create-user
+$ errand-api delete create-user
 Deleted create-user
 ```
 
@@ -68,7 +68,7 @@ Deleted create-user
 | `-e`, `--env` | `send` | Ortam dosyası. Verilmezse istek klasöründeki `default.env` kullanılır |
 | `--timeout` | `send` | Saniye, 1 ile 3600 arası, varsayılan 30 |
 | `--max-size` | `send` | Yanıt gövdesi için bayt sınırı, en çok 1 GiB, varsayılan 10 MiB |
-| `--dir` | hepsi | İstek klasörü. `API_CLIENT_DIR` ortam değişkeniyle de verilebilir |
+| `--dir` | hepsi | İstek klasörü. `ERRAND_API_DIR` ortam değişkeniyle de verilebilir |
 
 ## Nasıl çalışır
 
@@ -86,8 +86,8 @@ body = '{"name": "Ada"}'
 
 - Değişkenler adreste, başlık değerlerinde ve gövdede geçerlidir. Yalnızca gönderirken doldurulur, dosyaya yazılmaz.
 - İstek ekrana değişken adlarıyla yazılır, bu yüzden değişkenlerin değeri istek özetinde görünmez.
-- Yanıt gövdesi standart çıktıya, geri kalan her şey standart hataya gider. `api-client send x | jq .id` ve
-  `api-client send x > dosya` bu sayede çalışır.
+- Yanıt gövdesi standart çıktıya, geri kalan her şey standart hataya gider. `errand-api send x | jq .id` ve
+  `errand-api send x > dosya` bu sayede çalışır.
 - Maskeleme ada bakar: `authorization`, `cookie`, `token`, `secret`, `password`, `api-key` gibi parçalar içeren
   başlıklar ve adres parametreleri gizlenir.
 - `--timeout` ad çözümlemeden gövdenin son baytına kadar bütün süreyi kapsar.

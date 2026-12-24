@@ -27,7 +27,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// `api-client send x | head` closes our output early, which is not a failure.
+/// `errand-api send x | head` closes our output early, which is not a failure.
 fn is_closed_pipe(error: &anyhow::Error) -> bool {
     error.downcast_ref::<io::Error>().is_some_and(|error| error.kind() == io::ErrorKind::BrokenPipe)
 }
