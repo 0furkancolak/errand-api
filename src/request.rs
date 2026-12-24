@@ -137,17 +137,34 @@ fn part_without_variables(url: &str) -> Option<&str> {
 
 /// Errors never repeat the address, because a variable may have put a secret in it.
 fn parse_url(url: &str) -> Result<Uri> {
-    // Checked first, because the parser takes `localhost:8000/x` for a broken address.
-    let scheme = url.split_once("://").map(|(scheme, _)| scheme.to_ascii_lowercase());
-    if !matches!(scheme.as_deref(), Some("http" | "https")) {
+    // Checked before parsing, because the parser gives the same vague error for all of these.
+    let (scheme, rest) = url.split_once("://").unwrap_or_default();
+    if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https") {
         bail!("url must start with http:// or https://");
     }
-    let uri: Uri = url.parse().ok().context("url is not valid; spaces must be written as %20")?;
+    let authority = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+    ensure!(!authority.contains('@'), "url must not hold a password; use an Authorization header");
+    ensure!(authority.is_ascii(), "url host must be ASCII; write an international name in its xn-- form");
+
+    let uri: Uri =
+        encode_non_ascii(url).parse().ok().context("url is not valid; spaces must be written as %20")?;
     let authority = uri.authority().context("url has no host")?;
-    ensure!(!authority.as_str().contains('@'), "url must not hold a password; use an Authorization header");
     ensure!(!authority.host().is_empty(), "url has no host");
     check_port(&authority.as_str()[authority.host().len()..])?;
     Ok(uri)
+}
+
+/// Leaves ASCII alone, so an existing `%20` is not encoded twice.
+fn encode_non_ascii(url: &str) -> String {
+    let mut encoded = String::with_capacity(url.len());
+    for byte in url.bytes() {
+        if byte.is_ascii() {
+            encoded.push(char::from(byte));
+        } else {
+            encoded += &format!("%{byte:02X}");
+        }
+    }
+    encoded
 }
 
 /// The URL parser accepts a port it cannot use, and the request would then go to the default port.

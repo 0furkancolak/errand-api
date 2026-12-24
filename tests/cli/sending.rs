@@ -259,3 +259,22 @@ fn says_when_a_variable_has_no_scheme() {
     assert!(message.contains("url must start with http:// or https://"), "{message}");
     assert!(!message.contains("127.0.0.1"), "{message}");
 }
+
+#[test]
+fn encodes_non_ascii_characters_in_the_path_and_query() {
+    let server = MockServer::respond("200 OK", "");
+    let workspace = workspace_with("{{base_url}}/ş/%C3%BC%2f?q={{word}}&r=a%20b");
+    let env = workspace.write("test.env", &format!("base_url={}\nword=çay☕", server.url));
+    workspace.succeed(&["send", "users", "--env", &env]);
+    let head = server.received().head;
+    assert!(head.starts_with("get /%c5%9f/%c3%bc%2f?q=%c3%a7ay%e2%98%95&r=a%20b http/1.1\r\n"), "{head}");
+}
+
+#[test]
+fn refuses_a_non_ascii_host_from_a_variable() {
+    let workspace = workspace_with("http://{{host}}/x");
+    let env = workspace.write("test.env", "host=şehir.test");
+    let message = workspace.fail(&["send", "users", "--env", &env]);
+    assert!(message.contains("url host must be ASCII"), "{message}");
+    assert!(!message.contains("şehir"), "{message}");
+}

@@ -53,6 +53,15 @@ fn says_when_the_scheme_is_missing() {
 }
 
 #[test]
+fn rejects_a_host_that_is_not_ascii() {
+    for url in ["http://şehir.test/", "http://h.test:８０/", "http://ş"] {
+        let message = request(url).validate().unwrap_err().to_string();
+        assert!(message.contains("url host must be ASCII"), "{message}");
+    }
+    request("http://h.test?q=ş").validate().unwrap();
+}
+
+#[test]
 fn checks_the_host_part_before_a_later_variable() {
     assert!(request("http://h:99999/{{id}}").validate().is_err());
     for url in ["http://h:80/{{id}}", "http://h:{{port}}/", "http://{{host}}/a", "{{scheme}}://h/"] {
