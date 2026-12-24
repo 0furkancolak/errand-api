@@ -16,8 +16,37 @@ fn reads_names_and_values() {
 
 #[test]
 fn keeps_an_unpaired_quote() {
-    assert_eq!(unquote("\""), "\"");
-    assert_eq!(unquote("\"a'"), "\"a'");
+    assert_eq!(parse_value("\""), "\"");
+    assert_eq!(parse_value("\"a'"), "\"a'");
+}
+
+#[test]
+fn drops_a_comment_after_the_value() {
+    for (text, expected) in [
+        ("x # note", "x"),
+        ("x\t# note # more", "x"),
+        (" # note", ""),
+        ("\"x # y\" # it's a \"note\"", "x # y"),
+        ("'x' # note", "x"),
+        ("\"\" # note", ""),
+    ] {
+        assert_eq!(parse_value(text), expected, "{text}");
+    }
+}
+
+#[test]
+fn keeps_a_hash_that_is_part_of_the_value() {
+    for (text, expected) in [("#fff", "#fff"), ("a#b", "a#b"), ("\"p #1\"", "p #1"), ("'a\"b'", "a\"b")] {
+        assert_eq!(parse_value(text), expected, "{text}");
+    }
+}
+
+#[test]
+fn accepts_export_before_a_name() {
+    let variables = Variables::parse("export token=x\nexport\turl=y\nexport=z\nexported=w").unwrap();
+    for (name, value) in [("token", "x"), ("url", "y"), ("export", "z"), ("exported", "w")] {
+        assert_eq!(variables.get(name), Some(value));
+    }
 }
 
 #[test]

@@ -240,3 +240,22 @@ fn refuses_an_invalid_port_from_a_variable() {
     assert!(workspace.fail(&["send", "users", "--env", &env]).contains("invalid port"));
     assert!(workspace.fail(&["save", "bad", "http://127.0.0.1:80800/x"]).contains("invalid port"));
 }
+
+#[test]
+fn an_environment_comment_is_not_sent() {
+    let server = MockServer::respond("200 OK", "");
+    let workspace = Workspace::new();
+    workspace.succeed(&["save", "users", "{{base_url}}/", "-H", "X-Id: [{{id}}]"]);
+    let env = workspace.write("test.env", &format!("export base_url={} # local\nid=7 # note\n", server.url));
+    workspace.succeed(&["send", "users", "--env", &env]);
+    assert!(server.received().head.contains("x-id: [7]\r\n"));
+}
+
+#[test]
+fn says_when_a_variable_has_no_scheme() {
+    let workspace = workspace_with("{{base_url}}/x");
+    let env = workspace.write("test.env", "base_url=127.0.0.1:8000");
+    let message = workspace.fail(&["send", "users", "--env", &env]);
+    assert!(message.contains("url must start with http:// or https://"), "{message}");
+    assert!(!message.contains("127.0.0.1"), "{message}");
+}

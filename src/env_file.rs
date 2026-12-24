@@ -37,11 +37,11 @@ impl Variables {
             let number = index + 1;
             let (name, value) =
                 line.split_once('=').with_context(|| format!("line {number}: expected NAME=value"))?;
-            let name = name.trim();
+            let name = without_export(name.trim());
             if !is_variable_name(name) {
                 bail!("line {number}: invalid variable name");
             }
-            if values.insert(name.to_owned(), unquote(value.trim()).to_owned()).is_some() {
+            if values.insert(name.to_owned(), parse_value(value).to_owned()).is_some() {
                 bail!("line {number}: `{name}` is defined twice");
             }
         }
@@ -49,8 +49,32 @@ impl Variables {
     }
 }
 
-fn unquote(value: &str) -> &str {
-    QUOTES.iter().find_map(|&quote| value.strip_prefix(quote)?.strip_suffix(quote)).unwrap_or(value)
+/// Lines are often copied from shell files, where they start with `export`.
+fn without_export(name: &str) -> &str {
+    match name.strip_prefix("export") {
+        Some(rest) if rest.starts_with(char::is_whitespace) => rest.trim_start(),
+        _ => name,
+    }
+}
+
+fn parse_value(text: &str) -> &str {
+    quoted_value(text.trim_start()).unwrap_or_else(|| without_comment(text))
+}
+
+/// The closing quote is the first one with nothing but a comment after it.
+fn quoted_value(text: &str) -> Option<&str> {
+    let quote = text.chars().next().filter(|first| QUOTES.contains(first))?;
+    let inner = &text[quote.len_utf8()..];
+    inner.match_indices(quote).find_map(|(end, _)| {
+        let after = &inner[end + quote.len_utf8()..];
+        without_comment(after).is_empty().then_some(&inner[..end])
+    })
+}
+
+/// A `#` starts a comment only after a space, so `color=#fff` and `url=/a#b` keep theirs.
+fn without_comment(text: &str) -> &str {
+    let comment = text.match_indices('#').find(|(start, _)| text[..*start].ends_with(char::is_whitespace));
+    comment.map_or(text, |(start, _)| &text[..start]).trim()
 }
 
 #[cfg(test)]
