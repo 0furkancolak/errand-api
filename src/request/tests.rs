@@ -43,6 +43,16 @@ fn rejects_a_port_that_does_not_exist() {
 }
 
 #[test]
+fn says_when_the_scheme_is_missing() {
+    for url in ["localhost:8000/x", "example.com/x", "127.0.0.1:8000", "/x", "", "localhost:8000/{{id}}"] {
+        let message = request(url).validate().unwrap_err().to_string();
+        assert_eq!(message, "url must start with http:// or https://", "{url}");
+    }
+    assert!(request("http://h/a b").validate().unwrap_err().to_string().contains("%20"));
+    request("HTTP://h/").validate().unwrap();
+}
+
+#[test]
 fn checks_the_host_part_before_a_later_variable() {
     assert!(request("http://h:99999/{{id}}").validate().is_err());
     for url in ["http://h:80/{{id}}", "http://h:{{port}}/", "http://{{host}}/a", "{{scheme}}://h/"] {

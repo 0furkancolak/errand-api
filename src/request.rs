@@ -130,17 +130,19 @@ fn parse_header_name(name: &str) -> Result<HeaderName> {
 /// The start of the address, once it is long enough to hold the whole host and port.
 fn part_without_variables(url: &str) -> Option<&str> {
     let literal = template::literal_start(url);
-    let (_, after_scheme) = literal.split_once("://").unwrap_or_default();
+    let after_scheme = literal.split_once("://").map_or(literal, |(_, rest)| rest);
     let is_whole_url = literal.len() == url.len();
     (is_whole_url || after_scheme.contains(['/', '?', '#'])).then_some(literal)
 }
 
 /// Errors never repeat the address, because a variable may have put a secret in it.
 fn parse_url(url: &str) -> Result<Uri> {
-    let uri: Uri = url.parse().ok().context("url is not valid; spaces must be written as %20")?;
-    if !matches!(uri.scheme_str(), Some("http" | "https")) {
+    // Checked first, because the parser takes `localhost:8000/x` for a broken address.
+    let scheme = url.split_once("://").map(|(scheme, _)| scheme.to_ascii_lowercase());
+    if !matches!(scheme.as_deref(), Some("http" | "https")) {
         bail!("url must start with http:// or https://");
     }
+    let uri: Uri = url.parse().ok().context("url is not valid; spaces must be written as %20")?;
     let authority = uri.authority().context("url has no host")?;
     ensure!(!authority.as_str().contains('@'), "url must not hold a password; use an Authorization header");
     ensure!(!authority.host().is_empty(), "url has no host");
