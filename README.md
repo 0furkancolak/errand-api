@@ -23,6 +23,9 @@ base_url=http://127.0.0.1:8000
 token=demo-token
 ```
 
+Adres `http://` veya `https://` ile başlamalıdır. Tırnaksız bir değerde boşluktan sonra gelen `#` yorum başlatır;
+böyle bir değer tırnak içinde yazılabilir: `parola="a #1"`. Satır başındaki `export` yok sayılır.
+
 Ardından istek kaydedilip gönderilebilir:
 
 ```console
@@ -57,6 +60,8 @@ $ errand-api send create-user
 $ errand-api delete create-user
 Deleted create-user
 ```
+
+JSON gövdesi için `Content-Type` başlığı kendiliğinden eklenmez; örnekteki gibi `-H` ile verilmesi gerekir.
 
 | Seçenek | Komut | Anlamı |
 | --- | --- | --- |
@@ -117,7 +122,8 @@ Testler gerçek programı `127.0.0.1` üzerinde, sistemin seçtiği portu dinley
   reddedildi, güvenilen kabul edildi.
 - Doğrudan `-H` veya `-d` ile yazılan gizli değerler kabuk geçmişine ve istek dosyasına açık olarak girer. Bunun
   yerine değişken kullanılabilir. `default.env` şifrelenmez; `chmod 600` ile korunabilir.
-- Yanıt gövdesi maskelenmez. Adı sıradan görünen bir başlığın veya parametrenin içindeki gizli değer de tanınmaz.
+- Yanıt gövdesi maskelenmez. Adı sıradan görünen bir başlığın veya parametrenin içindeki gizli değer ve iki kez
+  yüzdeyle kodlanmış parametre adları da tanınmaz.
 - Yönlendirmeler izlenmez, 3xx yanıtı olduğu gibi gösterilir.
 - Değişken değerleri adres veya JSON için kaçışlanmaz, iç içe değişken çözülmez ve düz `{{` yazmanın yolu yoktur.
 - Gövde yalnızca UTF-8 metindir. Dosya yükleme (multipart), HTTP/2, sıkıştırılmış yanıt açma ve çerez saklama yoktur.
