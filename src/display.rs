@@ -23,23 +23,23 @@ pub fn list_line(name: &RequestName, name_width: usize, request: &SavedRequest) 
 }
 
 /// Shows the request as saved: a variable's value may be secret, so only its name appears.
-pub fn write_request(out: &mut impl Write, request: &SavedRequest) -> io::Result<()> {
+pub fn request_summary(request: &SavedRequest) -> String {
     let url = escape_controls(&mask_url(&request.url));
-    writeln!(out, "> {} {url}", method_name(request.method))?;
+    let mut summary = format!("> {} {url}\n", method_name(request.method));
     for header in &request.headers {
-        writeln!(out, "> {}: {}", header.name, mask_header(&header.name, &header.value))?;
+        summary += &format!("> {}: {}\n", header.name, mask_header(&header.name, &header.value));
     }
-    writeln!(out)
+    summary
 }
 
-pub fn write_response_head(out: &mut impl Write, response: &Response) -> io::Result<()> {
+pub fn response_summary(response: &Response) -> String {
     let milliseconds = response.duration.as_millis();
-    writeln!(out, "< {} ({milliseconds} ms, {} bytes)", response.status, response.body.len())?;
+    let mut summary = format!("< {} ({milliseconds} ms, {} bytes)\n", response.status, response.body.len());
     for (name, value) in &response.headers {
         let value = String::from_utf8_lossy(value.as_bytes());
-        writeln!(out, "< {name}: {}", escape_controls(&mask_header(name.as_str(), &value)))?;
+        summary += &format!("< {name}: {}\n", escape_controls(&mask_header(name.as_str(), &value)));
     }
-    writeln!(out)
+    summary
 }
 
 /// JSON is indented. Anything else goes to a pipe untouched and to a terminal only if it is safe text.

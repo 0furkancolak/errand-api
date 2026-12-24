@@ -70,7 +70,7 @@ fn read_body_file(path: &Path) -> Result<String> {
 fn list(store: &RequestStore) -> Result<()> {
     let names = store.names()?;
     if names.is_empty() {
-        writeln!(io::stderr(), "No saved requests")?;
+        print_note("No saved requests");
         return Ok(());
     }
 
@@ -81,7 +81,7 @@ fn list(store: &RequestStore) -> Result<()> {
             Ok(request) => writeln!(io::stdout(), "{}", display::list_line(name, width, &request))?,
             Err(error) => {
                 unreadable += 1;
-                writeln!(io::stderr(), "error: {error:#}")?;
+                print_note(&format!("error: {error:#}"));
             }
         }
     }
@@ -98,14 +98,19 @@ fn send(store: &RequestStore, dir: &Path, args: &SendArgs) -> Result<()> {
     let request = saved.resolve(&variables)?;
     let limits = Limits { timeout: Duration::from_secs(args.timeout), max_response_bytes: args.max_size };
 
-    display::write_request(&mut io::stderr().lock(), &saved)?;
+    print_note(&display::request_summary(&saved));
     let response = transport::send(request, limits)?;
-    display::write_response_head(&mut io::stderr().lock(), &response)?;
+    print_note(&display::response_summary(&response));
 
     let mut stdout = io::stdout().lock();
     let target = if stdout.is_terminal() { BodyTarget::Terminal } else { BodyTarget::Pipe };
     display::write_body(&mut stdout, &response.body, target)?;
     Ok(())
+}
+
+/// A closed stderr must not stop the work or hide its result.
+fn print_note(note: &str) {
+    let _ = writeln!(io::stderr(), "{note}");
 }
 
 fn load_variables(dir: &Path, chosen: Option<&Path>) -> Result<Variables> {

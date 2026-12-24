@@ -200,3 +200,43 @@ fn a_closed_output_pipe_is_not_an_error() {
     assert!(child.wait().unwrap().success());
     assert!(!stderr.contains("error"), "{stderr}");
 }
+
+/// Runs `send` with a stderr that nobody reads, as in `send x 2>&1 | true`.
+fn send_with_closed_stderr(workspace: &Workspace) -> std::process::Output {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    workspace.command(&["send", "users"]).stderr(writer).output().unwrap()
+}
+
+#[test]
+fn a_closed_stderr_does_not_stop_the_request() {
+    let server = MockServer::respond("200 OK", "hello");
+    let output = send_with_closed_stderr(&workspace_with(&server.url));
+    server.received();
+    assert!(output.status.success());
+    assert_eq!(output.stdout, b"hello");
+}
+
+#[test]
+fn a_failed_request_is_a_failure_even_with_a_closed_stderr() {
+    let server = MockServer::start(Reply::Bytes(Vec::new()));
+    assert!(!send_with_closed_stderr(&workspace_with(&server.url)).status.success());
+}
+
+#[test]
+fn never_shows_the_tail_of_a_secret() {
+    let server = MockServer::respond("302 Found\r\nLocation: /cb?token=AAA;SECRETTAIL", "");
+    let workspace = workspace_with(&format!("{}/?password=ab;SECRETTAIL&token=ab?SECRETTAIL", server.url));
+    let listed = workspace.succeed(&["list"]).stdout;
+    let sent = workspace.succeed(&["send", "users"]).stderr;
+    assert!(server.received().head.contains("password=ab;secrettail&token=ab?secrettail"));
+    assert!(!listed.contains("SECRETTAIL") && !sent.contains("SECRETTAIL"), "{listed}{sent}");
+}
+
+#[test]
+fn refuses_an_invalid_port_from_a_variable() {
+    let workspace = workspace_with("{{base_url}}/x");
+    let env = workspace.write("test.env", "base_url=http://127.0.0.1:99999");
+    assert!(workspace.fail(&["send", "users", "--env", &env]).contains("invalid port"));
+    assert!(workspace.fail(&["save", "bad", "http://127.0.0.1:80800/x"]).contains("invalid port"));
+}
