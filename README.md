@@ -1,4 +1,8 @@
+<img src="assets/logo/logo.svg" width="96" alt="İçinden mektup çıkan ulak çantası">
+
 # errand-api
+
+[English](README.en.md)
 
 HTTP isteklerini düz metin dosyalarında tutan, sırayla çalıştıran ve yanıtlarını denetleyen küçük bir araç. Komut
 satırından veya defter gibi aşağı doğru akan isteğe bağlı pencereden kullanılabilir.
@@ -22,12 +26,29 @@ satırından veya defter gibi aşağı doğru akan isteğe bağlı pencereden ku
 - İsteği curl, JavaScript (fetch), Python veya Rust kodu olarak yazar.
 - curl komutunu, OpenAPI 3 ve Postman 2 dosyalarını istek olarak kaydeder.
 
-## Çalıştırma
+## Kurulum
 
-Güncel kararlı Rust (1.101 ile denendi; pencere için daha eskisi yetmeyebilir) ve bir C derleyicisi gerekir (macOS'ta Xcode komut satırı araçları). Kurulum için depo klasöründe
-`cargo install --locked --path .` komutunu, pencereyi de istiyorsanız
-`cargo install --locked --features gui --path .` komutunu kullanabilirsiniz. Linux'ta pencere için ayrıca
-`libxkbcommon-x11-dev`, `libwayland-dev`, `libfontconfig1-dev` ve bir Vulkan sürücüsü (`mesa-vulkan-drivers`) gerekir.
+**Hazır paket.** Yayımlanmış bir sürüm varsa deponun Releases sayfasından işletim sisteminize uygun paketi
+indirebilirsiniz.
+
+- macOS: `errand-api.app` dosyasını Uygulamalar klasörüne taşıyıp çift tıklayabilirsiniz; pencere açılır. Paket Apple
+  tarafından onaylanmadıysa macOS ilk açılışı engeller; Sistem Ayarları > Gizlilik ve Güvenlik altında "Yine de Aç"
+  seçilebilir. Yanındaki `errand-api` programı terminal içindir.
+- Linux: `errand-api` programını `~/.local/bin` klasörüne, `share` klasörünün içindekileri `~/.local/share` klasörüne
+  kopyalayabilirsiniz; program uygulama menüsünde görünür.
+
+**Kaynaktan.** Güncel kararlı Rust (1.101 ile denendi; pencere için daha eskisi yetmeyebilir) ve bir C derleyicisi
+gerekir (macOS'ta Xcode komut satırı araçları). Depo klasöründe:
+
+```sh
+cargo install --locked --path .                  # yalnızca komut satırı
+cargo install --locked --features gui --path .   # pencereyle birlikte
+```
+
+Linux'ta pencereyi derlemek için `libxkbcommon-x11-dev`, `libwayland-dev` ve `libfontconfig1-dev`, çalıştırmak için bir
+Vulkan sürücüsü (`mesa-vulkan-drivers`) gerekir. Paketi `packaging/package.sh` üretir.
+
+## Çalıştırma
 
 Önce değişkenlerin durduğu `~/.config/errand-api/default.env` dosyasını oluşturabilirsiniz:
 
@@ -125,7 +146,7 @@ Girişteki gizli değer bir değişkenden gelmek zorundadır, açık yazılırsa
 | --- | --- |
 | `list [klasör]`, `copy A B`, `rename A B` | Listeler, kopyalar, yeniden adlandırır (geçmişi de taşır) |
 | `run [klasör veya istek]` | Sırayla gönderir ve denetler; adsız hepsini çalıştırır |
-| `history [ad]`, `history ad --show 2`, `history --clear` | Saklanan yanıtları listeler, gösterir, siler |
+| `history ad`, `history ad --show 2`, `history --clear` | Saklanan yanıtları listeler, gösterir, siler |
 | `diff A`, `diff A@3 A@1`, `diff A B` | Son iki yanıtı veya seçilen iki yanıtı karşılaştırır; 1 en yenisidir |
 | `vars [hedef]`, `envs [hedef]` | Eksik değişkenleri ve hangi ortam dosyasında ne eksik olduğunu söyler; değerleri yazmaz |
 | `export ad --as fetch` | `curl`, `fetch`, `python` veya `rust` kodu yazar |
@@ -146,7 +167,7 @@ Girişteki gizli değer bir değişkenden gelmek zorundadır, açık yazılırsa
 | `--session` | `send`, `run`, `gui` | Alınan değerleri ve çerezleri adı verilen dosyada sonraki komutlara taşır |
 | `--no-history` | `send`, `run`, `gui` | Yanıtı saklamaz. `ERRAND_API_NO_HISTORY=1` hep kapalı tutar |
 | `--url`, `--rename`, `--remove-header`, `--no-body` | `edit` | Adresi veya adı değiştirir, başlığı veya gövdeyi kaldırır |
-| `--force` | `save`, `import` | Aynı adlı kaydın üzerine yazar |
+| `--force` | `save`, `import`, `import-file` | Aynı adlı kaydın üzerine yazar |
 | `-e`, `--env` | `send`, `run`, `gui` | Ortam dosyası veya istek klasöründeki `staging.env` için yalnızca `staging`. Verilmezse `default.env` kullanılır |
 | `-L`, `--follow` | `send`, `run`, `gui` | Yönlendirmeleri izler, en çok 10 kez |
 | `--timeout` | `send`, `run`, `gui` | Saniye, 1 ile 3600 arası, varsayılan 30 |
@@ -155,7 +176,8 @@ Girişteki gizli değer bir değişkenden gelmek zorundadır, açık yazılırsa
 
 ### Pencere
 
-`errand-api gui` aynı istek klasörünü bir defter olarak açar. Her istek bir hücredir, yanıtı hemen altında durur.
+`errand-api gui` aynı istek klasörünü bir defter olarak açar. `errand-api.app` çift tıklanınca da aynı pencere açılır
+ve `~/.config/errand-api` klasörünü kullanır. Her istek bir hücredir, yanıtı hemen altında durur.
 
 - **Komut satırı** en üsttedir. `POST {{base_url}}/users {"name": "Ada"}` yazılıp Enter'a basılınca yeni bir hücre açılır ve
   gönderilir. curl komutu yapıştırılabilir. Başka sözcükler kayıtlı isteklerde aranır.
@@ -221,7 +243,8 @@ olduğu gibi çalışır.
 - Geçmiş `history/<ad>.json` dosyasındadır: istek başına en çok 20 yanıt, gövdenin ilk 128 KB'ı. Gizli başlıklar ve adı
   gizli görünen JSON alanları yazılmadan önce `***` yapılır. Programın bildiği gizli değerler (adı gizli görünen veya
   girişte kullanılan değişkenler; ortam dosyasından, oturumdan veya o yanıttan) başlıkların ve gövdenin neresinde geçerse
-  geçsin gizlenir: düz, JSON, URL ve HTML kaçışlı, Base64 içinde.
+  geçsin gizlenir: düz, JSON, URL ve HTML kaçışlı, Base64 içinde. Değişkenler sonradan eklendiyse eski kayıtlar olduğu
+  gibi kalır; `errand-api history --clear` hepsini siler.
 - Çerez yalnızca onu veren ana makineye, `Path`, `Secure` ve süre kurallarına uyarak geri gider.
 - Form dosyası kaydedilmez, tam yolu kaydedilir ve gönderirken okunur. Bir istekte en çok 100 MiB form gönderilebilir.
 - `export` adı gizli görünen başlık ve form alanlarında açık yazılmış değeri yazmaz, yerine bir değişken adı koyar ve bunu
@@ -238,6 +261,7 @@ olduğu gibi çalışır.
 | Dosya | Görevi |
 | --- | --- |
 | `cli.rs`, `commands.rs`, `commands/` | Argümanlar ve komutlar |
+| `app_bundle.rs` | macOS'ta çift tıklamayla açılış |
 | `workspace.rs`, `store.rs` | İstek klasörü ve dosyalar |
 | `request.rs`, `address.rs`, `form.rs` | İsteğin, adresin ve formun doğrulanması |
 | `auth.rs`, `graphql.rs` | Giriş ve GraphQL gövdesi |
@@ -260,7 +284,8 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 ## Sınırlar
 
 - **macOS'ta denenmedi.** Geliştirme ve testler Linux'ta yapıldı. Rust kodu `aarch64-apple-darwin` hedefi için
-  yalnızca tür denetiminden geçti; Mac'te derlenip çalıştırılmadı. Sertifikalar Mac'te Anahtar Zinciri üzerinden
+  yalnızca tür denetiminden geçti; Mac'te derlenip çalıştırılmadı. `errand-api.app` paketi, simgesi ve
+  imzası da orada denenmedi; çift tıklamayla açılış yalnızca Linux'ta aynı klasör yapısıyla sınandı. Sertifikalar Mac'te Anahtar Zinciri üzerinden
   denetlenir, bu yol da denenmedi.
 - Pencere Linux'ta sanal ekranda (Xvfb) elle denendi. **Mac'te hiç açılmadı**; menü, Cmd kısayolları, sistem teması ve
   dosya seçme penceresi orada denenmedi. Wayland oturumunda da denenmedi. Dosya seçme penceresinin Linux'ta yalnızca
@@ -298,3 +323,9 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 - GraphQL için şema okuma ve tamamlama, istekler için koşul ve döngü, OAuth akışı, WebSocket yoktur.
 - Yinelenen anahtarlı JSON gösterilirken yalnızca son değer kalır.
 - `HTTPS_PROXY` gibi vekil sunucu değişkenleri ve `NO_PROXY` dikkate alınır, ancak vekil sunucuyla deneme yapılmadı.
+
+## Lisans
+
+[MIT](LICENSE). Programın içindeki açık kaynak kütüphanelerin ve simgelerin lisansları
+[THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır. Güvenlik sorunları için [SECURITY.md](SECURITY.md)
+okunabilir.

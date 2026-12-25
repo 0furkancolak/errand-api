@@ -6,6 +6,8 @@ license = "MIT"
 repository = "https://github.com/0furkancolak/errand-api"
 readme = "README.md"
 publish = false
+keywords = ["http", "api", "rest", "graphql", "curl"]
+categories = ["command-line-utilities", "development-tools"]
 description = "Save and send HTTP requests from the command line"
 
 [features]
