@@ -28,7 +28,7 @@ fn rejects_names_that_could_leave_the_folder() {
     }
     assert!(RequestName::parse("users.list-v2_x").is_ok());
     let name = RequestName::parse("shop/users/create").unwrap();
-    assert_eq!((name.folder(), name.title()), ("shop/users", "create"));
+    assert_eq!(name.folder(), "shop/users");
     assert!(name.is_in("shop") && name.is_in("") && !name.is_in("sho") && !name.is_in("shop/users/create"));
 }
 

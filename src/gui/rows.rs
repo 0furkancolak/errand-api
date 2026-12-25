@@ -19,6 +19,9 @@ pub enum RowKind {
     Parameter,
     Header,
     FormField,
+    Capture,
+    /// Only a value: the whole expectation.
+    Expectation,
 }
 
 /// The user changed a row. Rows set by the program do not count.
@@ -43,6 +46,8 @@ impl RowKind {
             Self::Parameter => ("Parameter", "Value or {{variable}}"),
             Self::Header => ("Header", "Value or {{variable}}"),
             Self::FormField => ("Field", "Text, or @path of a file"),
+            Self::Capture => ("Variable", "json $.id, header X-Id, status, time or body"),
+            Self::Expectation => ("Expectation", "status 2xx, time < 500, json $.id exists, header X-A == 1"),
         }
     }
 
@@ -51,7 +56,14 @@ impl RowKind {
             Self::Parameter => "Add parameter",
             Self::Header => "Add header",
             Self::FormField => "Add field",
+            Self::Capture => "Add variable",
+            Self::Expectation => "Add expectation",
         }
+    }
+
+    /// The value of a rule only says where to look, so there is nothing to hide.
+    fn hides_value_of(self, name: &str) -> bool {
+        !matches!(self, Self::Capture | Self::Expectation) && is_sensitive(name)
     }
 }
 
@@ -99,12 +111,12 @@ impl RowList {
         };
         let name = new_input(&row.name, name_hint, window, cx);
         let value = new_input(&row.value, value_hint, window, cx);
-        value.update(cx, |value, cx| value.set_masked(is_sensitive(&row.name), window, cx));
+        value.update(cx, |value, cx| value.set_masked(self.kind.hides_value_of(&row.name), window, cx));
 
-        let masked_value = value.clone();
+        let (masked_value, kind) = (value.clone(), self.kind);
         let name_changes = cx.subscribe_in(&name, window, move |_, name, event, window, cx| {
             if matches!(event, InputEvent::Change) {
-                let is_secret = is_sensitive(&name.read(cx).value());
+                let is_secret = kind.hides_value_of(&name.read(cx).value());
                 masked_value.update(cx, |value, cx| value.set_masked(is_secret, window, cx));
                 cx.emit(RowsEdited);
                 cx.notify();
@@ -130,19 +142,18 @@ impl RowList {
     }
 
     fn render_row(&self, index: usize, row: &RowInputs, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let is_secret = is_sensitive(&row.name.read(cx).value());
+        let is_secret = self.kind.hides_value_of(&row.name.read(cx).value());
         let (name_hint, _) = self.kind.placeholders();
         let name = Input::new(&row.name).text_size(BODY).aria_label(format!("{name_hint} name"));
         let mut value = Input::new(&row.value).text_size(BODY).aria_label(format!("{name_hint} value"));
         if is_secret {
             value = value.mask_toggle();
         }
-        let mut line = div()
-            .flex()
-            .gap_2()
-            .items_center()
-            .child(div().w(px(170.)).flex_shrink(1.).min_w(px(80.)).child(name))
-            .child(div().flex_1().min_w(px(80.)).child(value));
+        let mut line = div().flex().gap_2().items_center();
+        if self.kind != RowKind::Expectation {
+            line = line.child(div().w(px(170.)).flex_shrink(1.).min_w(px(80.)).child(name));
+        }
+        line = line.child(div().flex_1().min_w(px(80.)).child(value));
         if self.kind == RowKind::FormField {
             let value = row.value.clone();
             line = line.child(Button::new(("choose-file", index)).small().label("File…").on_click(

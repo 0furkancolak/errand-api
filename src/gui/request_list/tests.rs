@@ -1,7 +1,7 @@
 use super::*;
 
 fn entry(name: &str, method: Method, url: &str) -> Entry {
-    let request = SavedRequest { method, url: url.to_owned(), headers: vec![], body: None, form: vec![] };
+    let request = SavedRequest { method, url: url.to_owned(), headers: vec![], ..Default::default() };
     Entry::new(RequestName::parse(name).unwrap(), &request)
 }
 

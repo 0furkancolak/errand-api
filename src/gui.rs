@@ -1,9 +1,16 @@
 //! The window. It uses the same store, transport and conversions as the command line.
 
+mod answer_view;
+mod capsule;
+mod command_line;
 mod draft;
+mod editor;
+mod environment;
 mod exchange;
 mod file_dialog;
+mod json_tree;
 mod keys;
+mod notebook;
 mod query;
 mod request_list;
 mod rows;
@@ -13,7 +20,8 @@ mod workbench;
 
 use anyhow::Result;
 use gpui::{
-    App, AppContext, Entity, Menu, MenuItem, TitlebarOptions, Window, WindowOptions, actions, px, size,
+    App, AppContext, Entity, Menu, MenuItem, TitlebarOptions, Window, WindowBounds, WindowOptions, actions,
+    px, size,
 };
 use gpui_component::{Root, Theme};
 
@@ -26,14 +34,23 @@ actions!(
     [
         Send,
         CancelSending,
+        RunChapter,
         Save,
-        NewRequest,
-        DeleteRequest,
-        FocusAddress,
-        SearchResponse,
-        PreviousRequest,
-        NextRequest,
-        ToggleTheme,
+        NewCell,
+        DuplicateCell,
+        DeleteCell,
+        FocusCommand,
+        LeaveCommand,
+        FirstMatch,
+        PreviousMatch,
+        NextMatch,
+        PreviousCell,
+        NextCell,
+        PreviousChapter,
+        NextChapter,
+        NextEnvironment,
+        SearchAnswer,
+        ToggleMargin,
         CloseWindow,
         Quit,
     ]
@@ -62,9 +79,10 @@ fn quit_with_the_window(cx: &mut App) {
     .detach();
     // macOS shows these in the menu bar and needs the menu for Cmd+Q.
     cx.set_menus([Menu::new("errand-api").items([
-        MenuItem::action("New Request", NewRequest),
+        MenuItem::action("New Cell", NewCell),
         MenuItem::action("Save", Save),
         MenuItem::action("Send", Send),
+        MenuItem::action("Run Chapter", RunChapter),
         MenuItem::separator(),
         MenuItem::action("Close Window", CloseWindow),
         MenuItem::action("Quit", Quit),
@@ -75,6 +93,7 @@ fn open_window(workspace: Workspace, options: SendOptions, cx: &mut App) {
     let window_options = WindowOptions {
         titlebar: Some(TitlebarOptions { title: Some("errand-api".into()), ..Default::default() }),
         window_min_size: Some(size(px(640.), px(500.))),
+        window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(820.)), cx)),
         app_id: Some("errand-api".to_owned()),
         ..Default::default()
     };

@@ -1,14 +1,19 @@
 //! What the response side of the window shows, from sending to the answer.
 
-use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::Result;
+use serde_json::Value;
 
+use super::json_tree::JsonTree;
 use crate::display::{escape_controls, header_lines, pretty_json};
+use crate::env_file::Variables;
+use crate::history::{Entry, History};
 use crate::request::SavedRequest;
-use crate::transport::{Client, Response};
-use crate::workspace::Workspace;
+use crate::rule::Check;
+use crate::runner;
+use crate::store::RequestName;
+use crate::transport::{Client, Response, Timing};
 
 /// More text than this makes the editor slow. Copying still takes the whole body.
 const MAX_SHOWN_BYTES: usize = 1024 * 1024;
@@ -29,7 +34,7 @@ pub enum State {
     Running(Client),
     Cancelled,
     Failed(String),
-    Answered(Answer),
+    Answered(Box<Answer>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -49,6 +54,12 @@ pub struct Answer {
     pub body_kind: BodyKind,
     /// The whole body as text, or `None` when it is binary.
     pub full_body: Option<String>,
+    pub document: Option<Value>,
+    pub tree: JsonTree,
+    pub timing: Timing,
+    pub checks: Vec<Check>,
+    /// The names of the values that were kept.
+    pub captured: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -65,6 +76,12 @@ pub enum BodyKind {
     Binary,
 }
 
+impl Answer {
+    pub fn has_failed_checks(&self) -> bool {
+        self.checks.iter().any(|check| !check.has_passed())
+    }
+}
+
 impl Exchange {
     pub fn state(&self) -> &State {
         &self.state
@@ -72,6 +89,13 @@ impl Exchange {
 
     pub fn is_running(&self) -> bool {
         matches!(self.state, State::Running(_))
+    }
+
+    pub fn answer_mut(&mut self) -> Option<&mut Answer> {
+        match &mut self.state {
+            State::Answered(answer) => Some(answer),
+            _ => None,
+        }
     }
 
     pub fn answer(&self) -> Option<&Answer> {
@@ -94,10 +118,16 @@ impl Exchange {
             return false;
         }
         self.state = match result {
-            Ok(answer) => State::Answered(answer),
+            Ok(answer) => State::Answered(Box::new(answer)),
             Err(error) => State::Failed(format!("{error:#}")),
         };
         true
+    }
+
+    /// The request could not even be sent.
+    pub fn fail(&mut self, error: &anyhow::Error) {
+        self.cancel();
+        self.state = State::Failed(format!("{error:#}"));
     }
 
     pub fn cancel(&mut self) {
@@ -106,23 +136,47 @@ impl Exchange {
             self.state = State::Cancelled;
         }
     }
-
-    pub fn clear(&mut self) {
-        self.cancel();
-        self.state = State::Idle;
-    }
 }
 
-/// Everything that may take time: reading files, waiting for the server and formatting.
-pub fn perform(
-    client: &Client,
-    workspace: &Workspace,
-    env: Option<PathBuf>,
-    request: &SavedRequest,
-) -> Result<Answer> {
-    let variables = workspace.load_variables(env.as_deref())?;
-    let response = client.send(request.resolve(&variables)?)?;
-    Ok(Answer::from(&response))
+/// In a run an error status counts as a failure, as it does for `run`.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Purpose {
+    Single,
+    Run,
+}
+
+/// One request with all that sending it needs.
+pub struct Job {
+    pub client: Client,
+    pub variables: Variables,
+    pub request: SavedRequest,
+    pub purpose: Purpose,
+    /// Where to keep the response, when it belongs to a saved request.
+    pub history: Option<(History, RequestName)>,
+}
+
+pub struct Finished {
+    pub answer: Answer,
+    pub captured: Vec<(String, String)>,
+}
+
+impl Job {
+    /// Everything that may take time: reading files, waiting for the server and formatting.
+    pub fn perform(&self) -> Result<Finished> {
+        let performed = runner::perform(&self.client, &self.variables, &self.request)?;
+        let mut answer = Answer::from(&performed.response);
+        answer.checks = performed.checks;
+        if self.purpose == Purpose::Run {
+            answer.checks.extend(runner::check_error_status(&self.request, &performed.response));
+        }
+        answer.captured = performed.captured.iter().map(|(name, _)| name.clone()).collect();
+        if let Some((history, name)) = &self.history
+            && let Err(error) = history.record(name, Entry::new(&performed.response))
+        {
+            answer.notes.push(format!("{error:#}"));
+        }
+        Ok(Finished { answer, captured: performed.captured })
+    }
 }
 
 impl From<&Response> for Answer {
@@ -131,6 +185,11 @@ impl From<&Response> for Answer {
         let mut notes: Vec<String> =
             hops.map(|hop| format!("{}, continued at {}", hop.status, hop.masked_target)).collect();
         let (body_kind, full_body) = read_body(&response.body);
+        let document: Option<Value> = serde_json::from_slice(&response.body).ok();
+        let tree = document.as_ref().map(JsonTree::new).unwrap_or_default();
+        if tree.is_cut() {
+            notes.push("The tree shows only the first part; the text tab has more".to_owned());
+        }
         let shown_body = match &full_body {
             Some(text) => {
                 let shown = first_bytes(text, MAX_SHOWN_BYTES);
@@ -156,6 +215,11 @@ impl From<&Response> for Answer {
             shown_body,
             body_kind,
             full_body,
+            document,
+            tree,
+            timing: response.timing,
+            checks: Vec::new(),
+            captured: Vec::new(),
         }
     }
 }
@@ -182,7 +246,7 @@ fn read_body(body: &[u8]) -> (BodyKind, Option<String>) {
     }
 }
 
-fn format_duration(duration: Duration) -> String {
+pub fn format_duration(duration: Duration) -> String {
     if duration < Duration::from_secs(1) {
         format!("{} ms", duration.as_millis())
     } else {
@@ -190,7 +254,7 @@ fn format_duration(duration: Duration) -> String {
     }
 }
 
-fn format_size(bytes: usize) -> String {
+pub fn format_size(bytes: usize) -> String {
     const KILOBYTE: usize = 1000;
     const MEGABYTE: usize = 1000 * KILOBYTE;
     if bytes < KILOBYTE {

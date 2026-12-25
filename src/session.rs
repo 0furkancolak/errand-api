@@ -23,6 +23,7 @@ pub enum Cookies {
     Ignore,
 }
 
+#[cfg_attr(feature = "gui", derive(Default))]
 /// Lives in memory, and in a file only when the user gave the session a name.
 pub struct Session {
     pub captured: BTreeMap<String, String>,
@@ -62,6 +63,12 @@ impl Session {
 
     pub fn keep(&mut self, captured: &[(String, String)]) {
         self.captured.extend(captured.iter().cloned());
+    }
+
+    #[cfg(feature = "gui")]
+    pub fn clear(&mut self) {
+        self.captured.clear();
+        self.cookies.lock().unwrap_or_else(PoisonError::into_inner).clear();
     }
 
     /// Captured values are newer than the environment file, so they win.

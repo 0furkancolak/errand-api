@@ -16,7 +16,15 @@ fn a_saved_request_survives_the_editor() {
     let fields = ["a=\\@b", "f=@/x.png;type=image/png"];
     let form = fields.map(|field| FormField::try_from(field.to_owned()).unwrap()).to_vec();
     let with_form = SavedRequest { form, ..plain.clone() };
-    for request in [plain, with_body, with_form] {
+    let with_rules = SavedRequest {
+        auth: Some(Auth::try_from("basic ada:{{password}}".to_owned()).unwrap()),
+        capture: vec![Capture::try_from("id = json $.id".to_owned()).unwrap()],
+        expect: vec![Expectation::try_from("status 2xx".to_owned()).unwrap()],
+        order: Some(3),
+        graphql: Some(GraphQl { query: "{ a }".to_owned(), variables: Some("{}".to_owned()) }),
+        ..plain.clone()
+    };
+    for request in [plain, with_body, with_form, with_rules] {
         let draft = Draft::from(&request);
         assert_eq!(draft.to_request().unwrap(), request);
         assert!(!draft.differs_from(Some(&request)));
@@ -43,6 +51,29 @@ fn a_name_cannot_spill_into_the_value() {
 fn a_body_and_a_form_together_are_refused() {
     let both = Draft { body: "text".to_owned(), form: vec![row("a", "b")], ..draft() };
     assert!(both.to_request().unwrap_err().to_string().contains("not both"));
+}
+
+#[test]
+fn refuses_unfinished_rules() {
+    let secret = AuthDraft { kind: AuthKind::Bearer, secret: "hunter2".to_owned(), ..Default::default() };
+    let message = format!("{:#}", Draft { auth: secret, ..draft() }.to_request().unwrap_err());
+    assert!(message.starts_with("login: ") && !message.contains("hunter2"), "{message}");
+    assert!(Draft { captures: vec![row("id", "")], ..draft() }.to_request().is_err());
+    assert!(Draft { expectations: vec![row("", "status")], ..draft() }.to_request().is_err());
+    assert!(Draft { query_variables: "{}".to_owned(), ..draft() }.to_request().is_err());
+}
+
+#[test]
+fn lists_variables_of_every_part_once() {
+    let auth = AuthDraft { kind: AuthKind::Bearer, secret: "{{token}}".to_owned(), ..Default::default() };
+    let draft = Draft {
+        url: "{{base}}/{{id|url}}".to_owned(),
+        headers: vec![row("X-A", "{{base}}")],
+        body: "{{unfinished".to_owned(),
+        auth,
+        ..Default::default()
+    };
+    assert_eq!(draft.variable_names(), ["base", "id", "token"]);
 }
 
 #[test]

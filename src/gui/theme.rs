@@ -8,14 +8,36 @@ use gpui::{Anchor, App, AssetSource, Pixels, SharedString, px};
 use gpui_component::{Theme, ThemeSet};
 use gpui_kit_assets::Assets;
 
-pub const TITLE: Pixels = px(20.);
+pub const COMMAND: Pixels = px(18.);
 pub const SECTION: Pixels = px(14.);
 pub const BODY: Pixels = px(13.);
 pub const SECONDARY: Pixels = px(12.);
 
 const LINUX_FONTS: [&str; 3] = ["Inter", "Noto Sans", "DejaVu Sans"];
 
-gpui_kit_assets::icon_assets!(ExtraIcons, [Save, Send, Trash, SquareTerminal, ClipboardPaste, Clock]);
+gpui_kit_assets::icon_assets!(
+    ExtraIcons,
+    [
+        Save,
+        Trash,
+        ClipboardPaste,
+        FileInput,
+        NotebookPen,
+        Braces,
+        Code,
+        Timer,
+        Variable,
+        BookmarkPlus,
+        ListChecks,
+        CopyPlus,
+        CornerDownRight,
+        Cookie,
+        ChevronsDownUp,
+        FlaskConical,
+        Folders,
+        ListPlus
+    ]
+);
 
 /// The icons that the components need, and those that only this window uses.
 pub struct Icons;

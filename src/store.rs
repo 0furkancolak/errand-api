@@ -36,12 +36,6 @@ impl RequestName {
         self.0.rsplit_once(SEPARATOR).map_or("", |(folder, _)| folder)
     }
 
-    /// The name without its folder.
-    #[cfg(any(test, feature = "gui"))]
-    pub fn title(&self) -> &str {
-        self.0.rsplit_once(SEPARATOR).map_or(&self.0, |(_, title)| title)
-    }
-
     pub fn is_in(&self, folder: &str) -> bool {
         folder.is_empty() || self.0.strip_prefix(folder).is_some_and(|rest| rest.starts_with(SEPARATOR))
     }

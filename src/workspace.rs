@@ -54,7 +54,7 @@ impl Workspace {
         Ok(Variables::default())
     }
 
-    fn env_file(&self, chosen: &Path) -> PathBuf {
+    pub fn env_file(&self, chosen: &Path) -> PathBuf {
         let is_plain_name = chosen.components().count() == 1 && chosen.extension().is_none();
         if is_plain_name && !chosen.exists() {
             return self.named_env_file(&chosen.to_string_lossy());

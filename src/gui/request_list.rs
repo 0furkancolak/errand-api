@@ -1,4 +1,4 @@
-//! The saved requests as the sidebar shows them.
+//! The saved requests as the command line finds them.
 
 use crate::mask::mask_url;
 use crate::request::{Method, SavedRequest};
@@ -23,8 +23,9 @@ impl Entry {
 }
 
 /// Positions of the entries that contain every word.
-pub fn matching(entries: &[Entry], words: &str) -> Vec<usize> {
-    (0..entries.len()).filter(|&index| entries[index].matches(words)).collect()
+pub fn matching<'e>(entries: impl IntoIterator<Item = &'e Entry>, words: &str) -> Vec<usize> {
+    let entries = entries.into_iter().enumerate();
+    entries.filter(|(_, entry)| entry.matches(words)).map(|(index, _)| index).collect()
 }
 
 #[cfg(test)]
