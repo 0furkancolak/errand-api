@@ -108,6 +108,11 @@ impl Draft {
         Ok(request)
     }
 
+    /// The editor keeps an empty row for the next field, which does not count.
+    pub fn has_form(&self) -> bool {
+        self.form.iter().any(|row| !row.is_blank())
+    }
+
     /// Every variable in the texts, in the order of appearance. A half typed text has none.
     pub fn variable_names(&self) -> Vec<String> {
         let rows = [&self.headers, &self.form, &self.expectations].into_iter().flatten();

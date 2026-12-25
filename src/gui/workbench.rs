@@ -427,7 +427,7 @@ impl Workbench {
 fn first_section(draft: &Draft) -> Option<Section> {
     if !draft.query.is_empty() {
         Some(Section::GraphQl)
-    } else if !draft.form.is_empty() {
+    } else if draft.has_form() {
         Some(Section::Form)
     } else if !draft.body.is_empty() {
         Some(Section::Body)

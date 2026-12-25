@@ -85,3 +85,11 @@ fn notices_changes_worth_keeping() {
     assert!(Draft { body: "x".to_owned(), ..draft() }.differs_from(Some(&saved)));
     assert!(Draft { url: "not finished".to_owned(), ..draft() }.differs_from(Some(&saved)));
 }
+
+#[test]
+fn an_empty_row_is_not_a_form() {
+    let mut draft = Draft { form: vec![Row::default()], ..Default::default() };
+    assert!(!draft.has_form());
+    draft.form[0].name = "title".to_owned();
+    assert!(draft.has_form());
+}

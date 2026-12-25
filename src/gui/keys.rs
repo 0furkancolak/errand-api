@@ -11,6 +11,8 @@ use super::{
 pub const CONTEXT: &str = "Workbench";
 /// Text fields handle Enter themselves, so sending needs a binding that is just as specific.
 const FIELD_CONTEXT: &str = "Workbench > Input";
+/// Lists open on the same keys, so they need the same treatment.
+const LIST_CONTEXT: &str = "Workbench > Select";
 pub const COMMAND_CONTEXT: &str = "CommandLine";
 const COMMAND_FIELD_CONTEXT: &str = "CommandLine > Input";
 
@@ -32,6 +34,7 @@ pub fn bindings() -> Vec<KeyBinding> {
     vec![
         KeyBinding::new(main_modifier!("enter"), Send, Some(CONTEXT)),
         KeyBinding::new(main_modifier!("enter"), Send, Some(FIELD_CONTEXT)),
+        KeyBinding::new(main_modifier!("enter"), Send, Some(LIST_CONTEXT)),
         KeyBinding::new(main_modifier!("shift-enter"), RunChapter, Some(CONTEXT)),
         KeyBinding::new(main_modifier!("shift-enter"), RunChapter, Some(FIELD_CONTEXT)),
         KeyBinding::new(main_modifier!("."), CancelSending, Some(CONTEXT)),

@@ -339,18 +339,23 @@ impl Workbench {
         let Some(text) = view.text() else { return div().into_any_element() };
         let lines = answer.shown_body.lines().take(MAX_TEXT_HEIGHT as usize).count() + 1;
         let height = (lines as f32 * LINE_HEIGHT).min(MAX_TEXT_HEIGHT);
-        div()
+        let theme = cx.theme();
+        let editor = Editor::new(text)
+            .readonly(true)
+            .appearance(false)
+            .h(relative(1.))
+            .text_size(theme.mono_font_size)
+            .aria_label("Answer");
+        let frame = div()
             .h(px(height))
             .occlude()
-            .child(
-                Editor::new(text)
-                    .readonly(true)
-                    .appearance(false)
-                    .h(relative(1.))
-                    .text_size(cx.theme().mono_font_size)
-                    .aria_label("Answer"),
-            )
-            .into_any_element()
+            .bg(theme.popover)
+            .border_1()
+            .border_color(theme.border)
+            .rounded(theme.radius)
+            .overflow_hidden()
+            .child(editor);
+        div().px_3().child(frame).into_any_element()
     }
 
     fn render_history(&self, id: CellId, history: &HistoryView, cx: &mut Context<Self>) -> AnyElement {
