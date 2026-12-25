@@ -12,4 +12,4 @@ The first version.
 - gzip, deflate, brotli and zstd responses, with limits for time and size.
 - A history of masked responses, and a comparison of two of them.
 - Import of curl commands, OpenAPI 3 and Postman 2 files. Export as curl, JavaScript, Python and Rust.
-- An optional window that shows the requests as a notebook.
+- An optional window with the saved requests, the chosen request and its response.

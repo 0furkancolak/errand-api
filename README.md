@@ -1,13 +1,13 @@
-<img src="assets/logo/logo.svg" width="96" alt="İçinden mektup çıkan ulak çantası">
+<img src="assets/logo/logo.svg" width="96" alt="errand-api logosu">
 
 # errand-api
 
 [English](README.en.md)
 
 HTTP isteklerini düz metin dosyalarında tutan, sırayla çalıştıran ve yanıtlarını denetleyen küçük bir araç. Komut
-satırından veya defter gibi aşağı doğru akan isteğe bağlı pencereden kullanılabilir.
+satırından veya isteğe bağlı pencereden kullanılabilir.
 
-![Açık temada alt alta istek hücreleri, altlarında yanıtlar ve sağda değişkenler](docs/ekran.png)
+![Açık temada solda kayıtlı istekler, sağda seçili istek ve altında yanıtı](docs/ekran.png)
 
 ![Aynı pencere koyu temada](docs/ekran-koyu.png)
 
@@ -176,32 +176,35 @@ Girişteki gizli değer bir değişkenden gelmek zorundadır, açık yazılırsa
 
 ### Pencere
 
-`errand-api gui` aynı istek klasörünü bir defter olarak açar. `errand-api.app` çift tıklanınca da aynı pencere açılır
-ve `~/.config/errand-api` klasörünü kullanır. Her istek bir hücredir, yanıtı hemen altında durur.
+`errand-api gui` aynı istek klasörünü pencerede açar. `errand-api.app` çift tıklanınca da aynı pencere açılır ve
+`~/.config/errand-api` klasörünü kullanır. Solda kayıtlı istekler, sağda seçili istek, onun altında yanıtı durur.
 
-- **Komut satırı** en üsttedir. `POST {{base_url}}/users {"name": "Ada"}` yazılıp Enter'a basılınca yeni bir hücre açılır ve
+- **Üstteki alana** `POST {{base_url}}/users {"name": "Ada"}` yazılıp Enter'a basılınca yeni bir istek açılır ve
   gönderilir. curl komutu yapıştırılabilir. Başka sözcükler kayıtlı isteklerde aranır.
-- **Bölümler** klasörlerdir; açık olan renkli zeminle belli olur. "Run chapter" bölümü yukarıdan aşağı çalıştırır.
-- **Değişkenler** renkli kapsüldür: mor ortam dosyasından, turuncu bir yanıttan gelir, kırmızı eksiktir. Üzerine
-  gelince değeri görünür (gizliyse `***`), tıklanınca yalnızca bu oturum için değer verilebilir.
-- **Yanıt ağacı** açılıp kapanır; sözcükle veya `$.items[0]` gibi bir yolla aranır. Satırın üzerindeki düğmeler değeri
-  sonraki hücreler için değişken yapar, beklenti olarak ekler veya yolunu kopyalar.
+- **İstek listesi** klasörlere ayrılır; her satırda yöntem, ad ve son yanıtın kodu ile süresi yazar. Klasör adına
+  tıklanınca yalnızca o klasör görünür ve "Run folder" onu yukarıdan aşağı çalıştırır.
+- **Variables** sekmesinde ortam dosyaları, her birinde kaç değişkenin eksik olduğu, değişkenler, çerez ve yönlendirme
+  ayarları vardır. Gizli değerler `***` olarak görünür. Bir değişkene tıklanınca yalnızca bu oturum için değer
+  verilebilir.
+- **Yanıtta** durum kodu, süre, boyut, gövde, başlıklar ve saklanan yanıtlar vardır. Süre çubuğunun üzerine gelince
+  bağlantı, ilk bayt ve indirme süreleri görünür.
+- **Tree** JSON'u açılıp kapanan satırlarla gösterir; sözcükle veya `$.items[0]` gibi bir yolla aranır. Satırın
+  üzerindeki düğmeler değeri sonraki istekler için değişken yapar, beklenti olarak ekler veya yolunu kopyalar.
 - **History** saklanan yanıtları listeler ve seçilenle en yenisi arasındaki farkı gösterir.
-- Renkli süre çubuğunun üzerine gelince bağlantı, ilk bayt ve indirme süreleri görünür.
-- Sağdaki bölmede ortam dosyaları, her birinde kaç değişkenin eksik olduğu, çerez ve yönlendirme ayarları vardır. Dar
-  pencerede bölme gizlenir, düğmeyle açılır.
-- Hücreler kaydedilmeden arasında gezilebilir; pencere kapanırken kaydedilmemiş hücre varsa sorulur.
-- Tema sistemin açık/koyu ayarını izler, düğmeyle değiştirilebilir.
+- Bağlantı kurulamazsa, süre dolarsa veya sertifika kabul edilmezse yanıtın yerinde hata ve nedeni yazar.
+- Dar pencerede liste gizlenir, sol üstteki düğmeyle açılır.
+- İstekler kaydedilmeden arasında gezilebilir; pencere kapanırken kaydedilmemiş istek varsa sorulur.
+- Tema sistemin açık/koyu ayarını izler, sağ üstteki menüden değiştirilebilir.
 
 | Kısayol (Linux'ta Cmd yerine Ctrl) | İş |
 | --- | --- |
-| Cmd+L, Esc | Komut satırına geçer, ondan çıkar |
-| Cmd+Enter, Cmd+Shift+Enter | Hücreyi gönderir, bölümü çalıştırır |
+| Cmd+L, Esc | Üstteki alana geçer, ondan çıkar |
+| Cmd+Enter, Cmd+Shift+Enter | İsteği gönderir, görünen isteklerin hepsini çalıştırır |
 | Cmd+. | Gönderimi durdurur |
-| Cmd+N, Cmd+D, Cmd+S, Cmd+Shift+Backspace | Boş hücre açar, çoğaltır, kaydeder, siler |
-| Alt+Yukarı, Alt+Aşağı | Hücreler arasında geçer |
-| Alt+Page Up, Alt+Page Down | Bölümler arasında geçer |
-| Cmd+E, Cmd+B | Sonraki ortam dosyasına geçer, sağ bölmeyi açıp kapatır |
+| Cmd+N, Cmd+D, Cmd+S, Cmd+Shift+Backspace | Boş istek açar, çoğaltır, kaydeder, siler |
+| Alt+Yukarı, Alt+Aşağı | İstekler arasında geçer |
+| Alt+Page Up, Alt+Page Down | Klasörler arasında geçer |
+| Cmd+E, Cmd+B | Sonraki ortam dosyasına geçer, listeyi açıp kapatır |
 | Cmd+Shift+F | Yanıtta arar |
 | Cmd+W, Cmd+Q | Pencereyi kapatır ve programdan çıkar |
 
@@ -283,24 +286,25 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 
 ## Sınırlar
 
-- **macOS'ta denenmedi.** Geliştirme ve testler Linux'ta yapıldı. Rust kodu `aarch64-apple-darwin` hedefi için
-  yalnızca tür denetiminden geçti; Mac'te derlenip çalıştırılmadı. `errand-api.app` paketi, simgesi ve
-  imzası da orada denenmedi; çift tıklamayla açılış yalnızca Linux'ta aynı klasör yapısıyla sınandı. Sertifikalar Mac'te Anahtar Zinciri üzerinden
-  denetlenir, bu yol da denenmedi.
-- Pencere Linux'ta sanal ekranda (Xvfb) elle denendi. **Mac'te hiç açılmadı**; menü, Cmd kısayolları, sistem teması ve
-  dosya seçme penceresi orada denenmedi. Wayland oturumunda da denenmedi. Dosya seçme penceresinin Linux'ta yalnızca
-  bulunamadığı durumdaki hatası denendi. Görünümün otomatik testi yoktur.
+- **macOS'ta denenenler** (macOS 27.3, Apple M4): Komut satırı, `127.0.0.1` üzerindeki sahte sunucularla denendi: bütün
+  yöntemler, form, yönlendirme, sıkıştırma, büyük ve yavaş yanıt, kopan bağlantı, oturum, geçmiş ve Ctrl+C. Kendinden
+  imzalı sertifika reddedildi. Pencere açık ve koyu temada, dar ve geniş boyutta, menüler ve Cmd kısayollarıyla denendi.
+- **macOS'ta denenmeyenler:** Anahtar Zinciri'nde güvenilen yerel bir sertifika, pencerede panoya kopyalama ve panodan
+  curl alma, dosya seçme penceresinde dosya seçmek (pencere açılıyor ve kapatılabiliyor) ve fare tıklaması; düğmeler
+  klavyeyle ve erişilebilirlik üzerinden denendi. Intel işlemcide ve eski macOS sürümlerinde deneme yapılmadı.
+- Paketlenen `errand-api.app` dosyasının çift tıklamayla açılışı yalnızca Linux'ta aynı klasör yapısıyla sınandı.
+- Pencere Linux'ta sanal ekranda (Xvfb) önceki görünümüyle elle denendi, yeni görünümüyle henüz denenmedi. Wayland
+  oturumunda hiç denenmedi. Görünümün otomatik testi yoktur.
 - Pencere yanıtın en çok ilk 1 MiB'lık bölümünü gösterir ve çok uzun satırları böler; Copy gövdenin tamamını alır.
 - Ağaç en çok 50.000 satır gösterir; arama yalnızca bu satırlardadır.
-- Pencerede adrese, komut satırına veya gövdeye açık yazılmış gizli değer görünür. Yanıt gövdesi de maskelenmez.
-- Pencere açıkken komut satırından yapılan kayıtlar, içe aktarma menüsündeki "Read the folder again" ile görünür.
+- Pencerede adrese, üstteki alana veya gövdeye açık yazılmış gizli değer görünür. Yanıt gövdesi de maskelenmez.
+- Pencere açıkken komut satırından yapılan kayıtlar, sağ üstteki menüdeki "Read the folder again" ile görünür.
 - Ortam dosyaları pencerede düzenlenmez, metin düzenleyiciyle yazılır. Pencerede verilen değer oturumla biter.
-- Dosyadan içe aktarmanın penceredeki seçme adımı Linux'ta dosya penceresi olmadığı için denenemedi; aynı işi yapan
-  `import-file` komutu denendi.
+- Dosyadan içe aktarmanın penceredeki seçme adımı sonuna kadar denenmedi; aynı işi yapan `import-file` komutu denendi.
 - İptal, ad çözümlemeyi ve bağlantı kurmayı yarıda kesmez; pencere hemen boşa çıkar, bağlantı denemesi arka planda
   `--timeout` dolana kadar sürebilir.
 - HTTPS otomatik testlerde yoktur. Linux'ta yerel bir `openssl` sunucusuyla elle denendi: güvenilmeyen sertifika
-  reddedildi, güvenilen kabul edildi.
+  reddedildi, güvenilen kabul edildi. macOS'ta yalnızca reddetme denendi.
 - Doğrudan `-H` veya `-d` ile yazılan gizli değerler kabuk geçmişine ve istek dosyasına açık olarak girer. Bunun
   yerine değişken kullanılabilir. `default.env` şifrelenmez; `chmod 600` ile korunabilir.
 - Yanıt gövdesi maskelenmez. Adı sıradan görünen bir başlığın veya parametrenin içindeki gizli değer ve iki kez

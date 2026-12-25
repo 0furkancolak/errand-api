@@ -1,13 +1,13 @@
-<img src="assets/logo/logo.svg" width="96" alt="A courier bag with a letter in it">
+<img src="assets/logo/logo.svg" width="96" alt="errand-api logo">
 
 # errand-api
 
 [Türkçe](README.md) (the full documentation)
 
 A small tool that keeps HTTP requests in plain text files, runs them in order and checks the responses. Use it from the
-command line, or in an optional window that works like a notebook.
+command line, or in an optional window.
 
-![Request cells with their responses below them, variables on the right](docs/ekran.png)
+![Saved requests on the left, the chosen request with its response on the right](docs/ekran.png)
 
 ## What it does
 
@@ -61,8 +61,10 @@ or an expectation is not met.
 
 ## Limits
 
-- Not tried on macOS yet. It was developed on Linux, and the macOS code was only type-checked.
-- The window was tried on X11, not on Wayland.
+- Tried on macOS 27.3, Apple M4: the command line against local servers, and the window with its menus and shortcuts in
+  light and dark. Not tried there: a certificate that is trusted in the Keychain, the clipboard, mouse clicks, choosing a
+  file in the file dialog, Intel processors and older versions of macOS.
+- The new look of the window was not tried on Linux yet. The one before it was tried on X11, not on Wayland.
 - No HTTP/2, WebSocket, OAuth flow or scripts. Swagger 2 files are not imported.
 - Request files, environment files and named sessions are not encrypted. The history hides only secrets that the program can
   recognize; `--no-history` turns it off and `errand-api history --clear` deletes it.
