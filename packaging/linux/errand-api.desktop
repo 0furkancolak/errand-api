@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=errand-api
+Comment=Save, send and check HTTP requests
+Comment[tr]=HTTP isteklerini kaydeder, gönderir ve denetler
+Exec=errand-api gui
+Icon=errand-api
+Terminal=false
+Categories=Development;
+Keywords=HTTP;API;REST;GraphQL;curl;
+StartupWMClass=errand-api
