@@ -64,7 +64,7 @@ impl Workbench {
         let Some(cell) = self.active_cell() else { return };
         let question = match &cell.saved {
             Some(saved) => format!("Delete {} and its kept responses?", saved.name),
-            None => "Remove this cell? It was never saved.".to_owned(),
+            None => "Remove this request? It was never saved.".to_owned(),
         };
         confirm(&question, "Delete", Step::Delete(cell.id), window, cx);
     }

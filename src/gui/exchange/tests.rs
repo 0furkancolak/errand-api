@@ -179,3 +179,15 @@ fn a_job_keeps_no_known_secret_in_the_history() {
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(body.unwrap(), "{\n  \"i\": \"***\"\n}");
 }
+
+#[test]
+fn a_failure_is_named_in_a_few_words() {
+    assert_eq!(failure_heading("timed out after 1 s"), "Timed out");
+    assert_eq!(failure_heading("url: unknown variable `id`"), "Not sent, a value is missing");
+    let refused = "request failed: the certificate of the server was not accepted: UnknownIssuer";
+    assert_eq!(failure_heading(refused), "Certificate not accepted");
+    assert_eq!(failure_heading("request failed: io: Connection refused (os error 61)"), "No connection");
+    let address = "url must start with http:// or https://";
+    assert_eq!(failure_heading(address), "Not sent, the address is not valid");
+    assert_eq!(failure_heading("a HEAD request cannot have a body"), "Request failed");
+}

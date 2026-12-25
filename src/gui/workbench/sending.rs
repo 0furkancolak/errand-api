@@ -4,7 +4,7 @@ use anyhow::{Result, anyhow};
 use gpui::{AppContext, Context, Window};
 
 use super::Workbench;
-use super::notices::{report, show_done, show_error};
+use super::notices::{show_done, show_error};
 use crate::gui::answer_view::AnswerView;
 use crate::gui::exchange::{Finished, Job, Purpose, Ticket};
 use crate::gui::notebook::{CellId, Run};
@@ -23,16 +23,24 @@ impl Workbench {
         self.run = None;
         self.environments.reload();
         self.reveal(id);
-        let job = self.job(id, Purpose::Single);
-        if let Some(job) = report(job, window, cx) {
-            self.start(id, job, window, cx);
+        match self.job(id, Purpose::Single) {
+            Ok(job) => self.start(id, job, window, cx),
+            Err(error) => self.fail(id, &error, cx),
         }
+    }
+
+    /// Shows why a request was not sent in the place of its response.
+    fn fail(&mut self, id: CellId, error: &anyhow::Error, cx: &mut Context<Self>) {
+        if let Some(cell) = self.notebook.cell_mut(id) {
+            cell.exchange.fail(error);
+        }
+        cx.notify();
     }
 
     /// Sends the cells of the chapter from top to bottom. A failed one does not stop the others.
     pub fn run_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.visible.is_empty() {
-            return show_error("There is nothing to run here".to_owned(), window, cx);
+            return show_error("There is no request to run".to_owned(), window, cx);
         }
         self.cancel_all(cx);
         self.environments.reload();
@@ -50,9 +58,7 @@ impl Workbench {
         match self.job(id, Purpose::Run) {
             Ok(job) => self.start(id, job, window, cx),
             Err(error) => {
-                if let Some(cell) = self.notebook.cell_mut(id) {
-                    cell.exchange.fail(&error);
-                }
+                self.fail(id, &error, cx);
                 self.after_cell(id, window, cx);
             }
         }
@@ -78,7 +84,7 @@ impl Workbench {
     }
 
     fn job(&self, id: CellId, purpose: Purpose) -> Result<Job> {
-        let cell = self.notebook.cell(id).ok_or_else(|| anyhow!("the cell was deleted"))?;
+        let cell = self.notebook.cell(id).ok_or_else(|| anyhow!("the request was deleted"))?;
         let variables = match self.environments.current().map(|environment| &environment.variables) {
             Some(Ok(variables)) => variables.clone(),
             Some(Err(error)) => return Err(anyhow!("{error}")),
@@ -129,9 +135,6 @@ impl Workbench {
         if let Some(answer) = cell.exchange.answer() {
             let view = self.answers.entry(id).or_insert_with(|| AnswerView::new(id, window, cx));
             view.show(answer, window, cx);
-        }
-        if self.run.is_none() {
-            self.reveal_answer(id, window, cx);
         }
         self.session.keep(&captured);
         self.save_session(window, cx);

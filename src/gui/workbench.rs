@@ -22,7 +22,9 @@ use super::draft::Draft;
 use super::editor::{CellEditor, Section, new_input};
 use super::environment::Environments;
 use super::notebook::{Cell, CellId, Direction, Notebook, Run};
+use super::query;
 use super::request_list::{Entry, matching};
+use super::view::WindowWidth;
 use crate::cli::SendOptions;
 use crate::request::SavedRequest;
 use crate::session::{Cookies, Session};
@@ -30,7 +32,7 @@ use crate::store::RequestName;
 use crate::workspace::Workspace;
 
 const MAX_MATCHES: usize = 8;
-/// Cells just outside of the window are drawn too, so that scrolling is smooth.
+/// Rows just outside of the panel are drawn too, so that scrolling is smooth.
 const OVERDRAW: f32 = 400.;
 
 pub struct Workbench {
@@ -44,7 +46,8 @@ pub struct Workbench {
     pub(super) session: Session,
     pub(super) cookies: Cookies,
     pub(super) assignment: Assignment,
-    pub(super) margin: Margin,
+    pub(super) side_panel: SidePanel,
+    pub(super) side_view: SideView,
     pub(super) run: Option<Run>,
     /// The cells of the open chapter, as the scrolling list counts them.
     pub(super) visible: Vec<CellId>,
@@ -54,7 +57,7 @@ pub struct Workbench {
     _subscriptions: Vec<Subscription>,
 }
 
-/// The large line on top and the saved requests that match it.
+/// The field in the toolbar and the saved requests that match it.
 pub struct CommandLine {
     pub input: Entity<InputState>,
     pub matches: Vec<Entry>,
@@ -67,12 +70,18 @@ pub struct Assignment {
     pub value: Entity<InputState>,
 }
 
-/// The pane with the variables. `Automatic` shows it when there is room.
+/// `Automatic` shows it when there is room beside the request.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Margin {
+pub enum SidePanel {
     Automatic,
     Shown,
     Hidden,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum SideView {
+    Requests,
+    Variables,
 }
 
 /// Something that cannot be taken back and is asked about first.
@@ -92,11 +101,7 @@ impl Workbench {
     ) -> Self {
         let editor = CellEditor::new(window, cx);
         let command = CommandLine {
-            input: new_input(
-                "POST {{base_url}}/users {…}, a curl command, or words to find a request",
-                window,
-                cx,
-            ),
+            input: new_input("Find a request, or type GET https://… to send one", window, cx),
             matches: Vec::new(),
             chosen: 0,
         };
@@ -132,7 +137,8 @@ impl Workbench {
             command,
             session: session.unwrap_or_default(),
             assignment,
-            margin: Margin::Automatic,
+            side_panel: SidePanel::Automatic,
+            side_view: SideView::Requests,
             run: None,
             visible: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(OVERDRAW)),
@@ -185,9 +191,9 @@ impl Workbench {
     fn risk_unsaved(&mut self, yes: &'static str, step: Step, window: &mut Window, cx: &mut Context<Self>) {
         match self.notebook.unsaved() {
             0 => self.take(step, window, cx),
-            1 => confirm("One cell is not saved. Its changes would be lost.", yes, step, window, cx),
+            1 => confirm("One request is not saved. Its changes would be lost.", yes, step, window, cx),
             count => {
-                let question = format!("{count} cells are not saved. Their changes would be lost.");
+                let question = format!("{count} requests are not saved. Their changes would be lost.");
                 confirm(&question, yes, step, window, cx);
             }
         }
@@ -255,7 +261,7 @@ impl Workbench {
         cx.notify();
     }
 
-    /// Scrolls to the cell unless all of it can be seen.
+    /// Scrolls the list to the cell unless all of it can be seen.
     fn reveal(&self, id: CellId) {
         let Some(position) = self.visible.iter().position(|visible| *visible == id) else { return };
         let page = self.list.viewport_bounds();
@@ -265,19 +271,11 @@ impl Workbench {
         }
     }
 
-    /// The new answer makes the cell taller. Whoever scrolled away in the meantime stays there.
-    fn reveal_answer(&self, id: CellId, window: &mut Window, cx: &mut Context<Self>) {
-        let position = self.visible.iter().position(|visible| *visible == id);
-        let page = self.list.viewport_bounds();
-        let bounds = position.and_then(|position| self.list.bounds_for_item(position));
-        if bounds.is_some_and(|cell| cell.top() >= page.top() && cell.top() < page.bottom()) {
-            // The first frame only measures the taller cell.
-            cx.on_next_frame(window, move |_, window, cx| {
-                cx.on_next_frame(window, move |workbench, _, cx| {
-                    workbench.reveal(id);
-                    cx.notify();
-                });
-            });
+    /// Opens a request from the list, which gives way when it covers the request.
+    pub fn choose_request(&mut self, id: CellId, window: &mut Window, cx: &mut Context<Self>) {
+        self.activate(id, window, cx);
+        if WindowWidth::of(window) == WindowWidth::Narrow {
+            self.side_panel = SidePanel::Automatic;
         }
     }
 
@@ -412,9 +410,23 @@ impl Workbench {
         true
     }
 
-    pub fn toggle_margin(&mut self, is_shown: bool, cx: &mut Context<Self>) {
-        self.margin = if is_shown { Margin::Hidden } else { Margin::Shown };
+    pub fn toggle_side_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_shown = self.shows_side_panel(window);
+        self.side_panel = if is_shown { SidePanel::Hidden } else { SidePanel::Shown };
         cx.notify();
+    }
+
+    pub fn show_side_view(&mut self, view: SideView, cx: &mut Context<Self>) {
+        self.side_view = view;
+        cx.notify();
+    }
+
+    /// Shows the side panel too when it is hidden.
+    pub fn open_side_view(&mut self, view: SideView, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.shows_side_panel(window) {
+            self.side_panel = SidePanel::Shown;
+        }
+        self.show_side_view(view, cx);
     }
 
     pub fn toggle_theme(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -431,6 +443,10 @@ fn first_section(draft: &Draft) -> Option<Section> {
         Some(Section::Form)
     } else if !draft.body.is_empty() {
         Some(Section::Body)
+    } else if !query::parameters(&draft.url).is_empty() {
+        Some(Section::Parameters)
+    } else if !draft.headers.is_empty() {
+        Some(Section::Headers)
     } else {
         None
     }

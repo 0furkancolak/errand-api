@@ -1,11 +1,12 @@
-//! The cells of the notebook: every saved request and every one that is not saved yet.
+//! Every saved request and every one that is not saved yet, called cells here. Together they are the
+//! notebook, and a folder of them that is shown alone is a chapter.
 
 use std::collections::VecDeque;
 
 use anyhow::Result;
 
 use super::draft::Draft;
-use super::exchange::{Exchange, State};
+use super::exchange::{Exchange, Outcome, State};
 use super::request_list::Entry;
 use crate::request::SavedRequest;
 use crate::store::RequestName;
@@ -99,6 +100,15 @@ impl Cell {
             State::Failed(_) | State::Cancelled => true,
             State::Answered(answer) => answer.has_failed_checks(),
             State::Idle | State::Running(_) => false,
+        }
+    }
+
+    /// Unlike `failed` this counts an error status that no rule asked about.
+    pub fn needs_attention(&self) -> bool {
+        match self.exchange.state() {
+            State::Failed(_) => true,
+            State::Answered(answer) => answer.outcome == Outcome::Error || answer.has_failed_checks(),
+            State::Idle | State::Running(_) | State::Cancelled => false,
         }
     }
 }

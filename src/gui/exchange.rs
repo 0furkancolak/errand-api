@@ -77,9 +77,31 @@ pub enum BodyKind {
 }
 
 impl Answer {
+    /// The status without its name.
+    pub fn code(&self) -> &str {
+        self.status.split_whitespace().next().unwrap_or_default()
+    }
+
     pub fn has_failed_checks(&self) -> bool {
         self.checks.iter().any(|check| !check.has_passed())
     }
+}
+
+/// A few words about an error, to stand above the reason itself.
+pub fn failure_heading(error: &str) -> &'static str {
+    const HEADINGS: [(&str, &str); 9] = [
+        ("timed out", "Timed out"),
+        ("certificate of the server", "Certificate not accepted"),
+        ("host not found", "Server not found"),
+        ("failed to lookup address", "Server not found"),
+        ("Connection refused", "No connection"),
+        ("disconnected", "Connection lost"),
+        ("raise --max-size", "Response too large"),
+        ("unknown variable", "Not sent, a value is missing"),
+        ("url ", "Not sent, the address is not valid"),
+    ];
+    let found = HEADINGS.iter().find(|(words, _)| error.contains(words));
+    found.map_or("Request failed", |(_, heading)| heading)
 }
 
 impl Exchange {

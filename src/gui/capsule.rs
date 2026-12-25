@@ -1,4 +1,4 @@
-//! Variables inside a text, drawn as capsules that tell where their value comes from.
+//! Variables inside a text, and where their value comes from.
 
 use crate::env_file::Variables;
 use crate::mask::{MASK, is_sensitive};

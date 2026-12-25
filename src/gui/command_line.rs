@@ -1,4 +1,4 @@
-//! What the large line at the top of the window understands.
+//! What the field at the top of the window understands.
 
 use anyhow::{Context, Result};
 use clap::ValueEnum;

@@ -8,35 +8,19 @@ use gpui::{Anchor, App, AssetSource, Pixels, SharedString, px};
 use gpui_component::{Theme, ThemeSet};
 use gpui_kit_assets::Assets;
 
-pub const COMMAND: Pixels = px(18.);
-pub const SECTION: Pixels = px(14.);
-pub const BODY: Pixels = px(13.);
-pub const SECONDARY: Pixels = px(12.);
+pub const TITLE_SIZE: Pixels = px(15.);
+pub const BODY_SIZE: Pixels = px(13.);
+pub const SMALL_SIZE: Pixels = px(12.);
+/// Bars with buttons.
+pub const BAR_HEIGHT: Pixels = px(40.);
+/// Rows of lists, bars with text only, buttons and fields.
+pub const CONTROL_HEIGHT: Pixels = px(28.);
 
 const LINUX_FONTS: [&str; 3] = ["Inter", "Noto Sans", "DejaVu Sans"];
 
 gpui_kit_assets::icon_assets!(
     ExtraIcons,
-    [
-        Save,
-        Trash,
-        ClipboardPaste,
-        FileInput,
-        NotebookPen,
-        Braces,
-        Code,
-        Timer,
-        Variable,
-        BookmarkPlus,
-        ListChecks,
-        CopyPlus,
-        CornerDownRight,
-        Cookie,
-        ChevronsDownUp,
-        FlaskConical,
-        Folders,
-        ListPlus
-    ]
+    [Send, Save, FileInput, Code, Variable, BookmarkPlus, ListChecks, ChevronsDownUp]
 );
 
 /// The icons that the components need, and those that only this window uses.

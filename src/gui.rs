@@ -21,8 +21,7 @@ mod workbench;
 
 use anyhow::Result;
 use gpui::{
-    App, AppContext, Entity, Menu, MenuItem, TitlebarOptions, Window, WindowBounds, WindowOptions, actions,
-    px, size,
+    App, AppContext, Entity, TitlebarOptions, Window, WindowBounds, WindowOptions, actions, point, px, size,
 };
 use gpui_component::{Root, Theme};
 
@@ -30,28 +29,37 @@ use self::workbench::Workbench;
 use crate::cli::SendOptions;
 use crate::workspace::Workspace;
 
+const APP_NAME: &str = "errand-api";
+
 actions!(
     errand_api,
     [
         Send,
         CancelSending,
-        RunChapter,
+        RunAll,
         Save,
-        NewCell,
-        DuplicateCell,
-        DeleteCell,
+        NewRequest,
+        DuplicateRequest,
+        DeleteRequest,
+        MoveUp,
+        MoveDown,
+        ImportCurl,
+        ImportFile,
+        ReadFolderAgain,
         FocusCommand,
         LeaveCommand,
         FirstMatch,
         PreviousMatch,
         NextMatch,
-        PreviousCell,
-        NextCell,
-        PreviousChapter,
-        NextChapter,
+        PreviousRequest,
+        NextRequest,
+        PreviousFolder,
+        NextFolder,
         NextEnvironment,
-        SearchAnswer,
-        ToggleMargin,
+        ShowVariables,
+        SearchResponse,
+        ToggleSidePanel,
+        ToggleTheme,
         CloseWindow,
         Quit,
     ]
@@ -59,12 +67,13 @@ actions!(
 
 pub fn run(workspace: Workspace, options: SendOptions) -> Result<()> {
     screen::check()?;
-    gpui_platform::application().with_assets(theme::Icons).run(move |cx: &mut App| {
+    screen::application().with_assets(theme::Icons).run(move |cx: &mut App| {
         gpui_component::init(cx);
         if let Err(error) = theme::install(cx) {
             eprintln!("warning: using the standard colors: {error:#}");
         }
         cx.bind_keys(keys::bindings());
+        keys::set_menus(cx);
         quit_with_the_window(cx);
         open_window(workspace, options, cx);
         cx.activate(true);
@@ -79,33 +88,37 @@ fn quit_with_the_window(cx: &mut App) {
         }
     })
     .detach();
-    // macOS shows these in the menu bar and needs the menu for Cmd+Q.
-    cx.set_menus([Menu::new("errand-api").items([
-        MenuItem::action("New Cell", NewCell),
-        MenuItem::action("Save", Save),
-        MenuItem::action("Send", Send),
-        MenuItem::action("Run Chapter", RunChapter),
-        MenuItem::separator(),
-        MenuItem::action("Close Window", CloseWindow),
-        MenuItem::action("Quit", Quit),
-    ])]);
+}
+
+fn window_options(cx: &App) -> WindowOptions {
+    WindowOptions {
+        // On macOS the toolbar takes the place of the title bar.
+        titlebar: Some(TitlebarOptions {
+            title: Some(APP_NAME.into()),
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(point(px(13.), px(13.))),
+        }),
+        window_min_size: Some(size(px(480.), px(400.))),
+        window_bounds: Some(WindowBounds::centered(None, size(px(1200.), px(760.)), cx)),
+        app_id: Some(APP_NAME.to_owned()),
+        ..Default::default()
+    }
 }
 
 fn open_window(workspace: Workspace, options: SendOptions, cx: &mut App) {
-    let window_options = WindowOptions {
-        titlebar: Some(TitlebarOptions { title: Some("errand-api".into()), ..Default::default() }),
-        window_min_size: Some(size(px(640.), px(500.))),
-        window_bounds: Some(WindowBounds::centered(None, size(px(1240.), px(820.)), cx)),
-        app_id: Some("errand-api".to_owned()),
-        ..Default::default()
-    };
-    let opened = cx.open_window(window_options, move |window, cx| {
-        Theme::sync_system_appearance(Some(window), cx);
-        let workbench = cx.new(|cx| Workbench::new(workspace, options, window, cx));
-        close_through(&workbench, window, cx);
-        cx.new(|cx| Root::new(workbench, window, cx))
-    });
-    cx.spawn(async move |_| {
+    let connected = screen::connect(cx);
+    cx.spawn(async move |cx| {
+        let opened = async {
+            connected.await?;
+            let window_options = cx.update(|cx| window_options(cx));
+            let build = move |window: &mut Window, cx: &mut App| {
+                Theme::sync_system_appearance(Some(window), cx);
+                let workbench = cx.new(|cx| Workbench::new(workspace, options, window, cx));
+                close_through(&workbench, window, cx);
+                cx.new(|cx| Root::new(workbench, window, cx))
+            };
+            cx.open_window(window_options, build).await
+        };
         if let Err(error) = opened.await {
             eprintln!("error: cannot open a window: {error:#}");
             std::process::exit(1);

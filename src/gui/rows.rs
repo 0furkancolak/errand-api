@@ -4,14 +4,13 @@ use gpui::{
     AppContext, Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled, Subscription,
     Window, div, px,
 };
-use gpui_component::Sizable;
 use gpui_component::button::{Button, ButtonVariants};
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_kit_assets::IconName;
 
 use super::draft::Row;
 use super::file_dialog::choose_file;
-use super::theme::BODY;
+use super::theme::{BODY_SIZE, CONTROL_HEIGHT};
 use crate::mask::is_sensitive;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -144,25 +143,34 @@ impl RowList {
     fn render_row(&self, index: usize, row: &RowInputs, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let is_secret = self.kind.hides_value_of(&row.name.read(cx).value());
         let (name_hint, _) = self.kind.placeholders();
-        let name = Input::new(&row.name).text_size(BODY).aria_label(format!("{name_hint} name"));
-        let mut value = Input::new(&row.value).text_size(BODY).aria_label(format!("{name_hint} value"));
+        let name = Input::new(&row.name)
+            .h(CONTROL_HEIGHT)
+            .text_size(BODY_SIZE)
+            .aria_label(format!("{name_hint} name"));
+        let mut value = Input::new(&row.value)
+            .h(CONTROL_HEIGHT)
+            .text_size(BODY_SIZE)
+            .aria_label(format!("{name_hint} value"));
         if is_secret {
             value = value.mask_toggle();
         }
-        let mut line = div().flex().gap_2().items_center();
+        let mut line = div().flex().gap(px(8.)).items_center();
         if self.kind != RowKind::Expectation {
             line = line.child(div().w(px(170.)).flex_shrink(1.).min_w(px(80.)).child(name));
         }
         line = line.child(div().flex_1().min_w(px(80.)).child(value));
         if self.kind == RowKind::FormField {
             let value = row.value.clone();
-            line = line.child(Button::new(("choose-file", index)).small().label("File…").on_click(
-                cx.listener(move |list, _, window, cx| list.choose_file(value.clone(), window, cx)),
-            ));
+            line = line.child(
+                Button::new(("choose-file", index)).ghost().h(CONTROL_HEIGHT).label("Choose file…").on_click(
+                    cx.listener(move |list, _, window, cx| list.choose_file(value.clone(), window, cx)),
+                ),
+            );
         }
         line.child(
             Button::new(("remove-row", index))
                 .ghost()
+                .size(CONTROL_HEIGHT)
                 .icon(IconName::Close)
                 .accessibility_label("Remove")
                 .tooltip("Remove")
@@ -176,12 +184,13 @@ impl Render for RowList {
         let rows: Vec<_> =
             self.rows.iter().enumerate().map(|(index, row)| self.render_row(index, row, cx)).collect();
         let add = Button::new("add-row")
-            .small()
             .ghost()
+            .h(CONTROL_HEIGHT)
+            .px(px(8.))
             .icon(IconName::Plus)
             .label(self.kind.add_label())
-            .text_size(BODY)
+            .text_size(BODY_SIZE)
             .on_click(cx.listener(|list, _, window, cx| list.add(window, cx)));
-        div().flex().flex_col().gap_2().children(rows).child(div().flex().child(add))
+        div().flex().flex_col().gap(px(8.)).children(rows).child(div().flex().child(add))
     }
 }

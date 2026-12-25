@@ -112,7 +112,7 @@ impl Workbench {
         self.session.keep(&[(name.clone(), value)]);
         self.save_session(window, cx);
         self.show_rule(id, Section::Captures, window, cx);
-        show_done(format!("{{{{{name}}}}} can be used in the next cells"), Vec::new(), window, cx);
+        show_done(format!("{{{{{name}}}}} can be used in the next requests"), Vec::new(), window, cx);
     }
 
     pub fn expect_value(&mut self, id: CellId, path: &JsonPath, window: &mut Window, cx: &mut Context<Self>) {

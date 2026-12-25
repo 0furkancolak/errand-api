@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use gpui::{Context, Window};
 
 use super::notices::{report, show_done};
-use super::{Margin, Workbench};
+use super::{SideView, Workbench};
 use crate::gui::capsule::Values;
 use crate::gui::file_dialog::choose_file;
 use crate::mask::is_sensitive;
@@ -51,9 +51,7 @@ impl Workbench {
 
     /// Opens the field that gives a variable a value.
     pub fn start_assignment(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.margin == Margin::Hidden || !self.margin_fits(window) {
-            self.margin = Margin::Shown;
-        }
+        self.open_side_view(SideView::Variables, window, cx);
         self.assignment.value.update(cx, |input, cx| {
             input.set_value("", window, cx);
             input.set_masked(is_sensitive(&name), window, cx);
@@ -81,7 +79,7 @@ impl Workbench {
     pub fn forget_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.session.clear();
         self.save_session(window, cx);
-        show_done("Forgot the captured values and cookies".to_owned(), Vec::new(), window, cx);
+        show_done("Forgot the values from responses and the cookies".to_owned(), Vec::new(), window, cx);
         cx.notify();
     }
 
