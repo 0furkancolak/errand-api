@@ -1,4 +1,5 @@
 mod address;
+mod app_bundle;
 mod auth;
 mod calendar;
 mod cli;
@@ -35,10 +36,8 @@ mod workspace;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use clap::Parser;
-
 fn main() -> ExitCode {
-    match commands::run(cli::Cli::parse()) {
+    match commands::run(cli::Cli::read()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) if is_closed_pipe(&error) => ExitCode::SUCCESS,
         Err(error) => {

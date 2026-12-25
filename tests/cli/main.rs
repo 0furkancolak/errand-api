@@ -1,5 +1,6 @@
 //! Runs the real program against a local mock server.
 
+mod app_bundle;
 mod collections;
 mod curl;
 mod editing;

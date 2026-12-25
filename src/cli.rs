@@ -1,13 +1,16 @@
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::app_bundle;
 use crate::code::Language;
 use crate::request::Method;
 use crate::session::Cookies;
 use crate::transport::{Limits, Redirects};
 
+const WINDOW_COMMAND: &str = "gui";
 const NO_HISTORY_VARIABLE: &str = "ERRAND_API_NO_HISTORY";
 const DEFAULT_TIMEOUT_SECONDS: u64 = 30;
 const MAX_TIMEOUT_SECONDS: u64 = 3600;
@@ -24,6 +27,18 @@ pub struct Cli {
 
     #[command(subcommand)]
     pub command: Command,
+}
+
+impl Cli {
+    /// Ends the program with a message when the arguments are wrong.
+    pub fn read() -> Self {
+        let mut arguments: Vec<OsString> = std::env::args_os().collect();
+        let has_only_its_name = arguments.len() <= 1;
+        if has_only_its_name && std::env::current_exe().is_ok_and(|program| app_bundle::contains(&program)) {
+            arguments = vec![env!("CARGO_PKG_NAME").into(), WINDOW_COMMAND.into()];
+        }
+        Self::parse_from(arguments)
+    }
 }
 
 #[derive(Subcommand)]

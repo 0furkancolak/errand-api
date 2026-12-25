@@ -14,6 +14,7 @@ mod notebook;
 mod query;
 mod request_list;
 mod rows;
+mod screen;
 mod theme;
 mod view;
 mod workbench;
@@ -57,6 +58,7 @@ actions!(
 );
 
 pub fn run(workspace: Workspace, options: SendOptions) -> Result<()> {
+    screen::check()?;
     gpui_platform::application().with_assets(theme::Icons).run(move |cx: &mut App| {
         gpui_component::init(cx);
         if let Err(error) = theme::install(cx) {
@@ -103,10 +105,10 @@ fn open_window(workspace: Workspace, options: SendOptions, cx: &mut App) {
         close_through(&workbench, window, cx);
         cx.new(|cx| Root::new(workbench, window, cx))
     });
-    cx.spawn(async move |cx| {
+    cx.spawn(async move |_| {
         if let Err(error) = opened.await {
             eprintln!("error: cannot open a window: {error:#}");
-            cx.update(|cx| cx.quit());
+            std::process::exit(1);
         }
     })
     .detach();

@@ -83,5 +83,7 @@ fn dir_from_environment() -> Result<PathBuf> {
         return Ok(dir.into());
     }
     let home = std::env::home_dir().context("home folder not found; pass --dir")?;
+    // A relative folder would depend on where the program was started.
+    ensure!(home.is_absolute(), "home folder not found; pass --dir");
     Ok(home.join(".config").join("errand-api"))
 }
