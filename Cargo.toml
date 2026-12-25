@@ -1,0 +1,32 @@
+[package]
+name = "errand-api"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/0furkancolak/errand-api"
+readme = "README.md"
+publish = false
+keywords = ["http", "api", "rest", "graphql", "curl"]
+categories = ["command-line-utilities", "development-tools"]
+description = "Save and send HTTP requests from the command line"
+
+[features]
+# The window. Off by default, because it needs many more packages to build.
+gui = ["dep:gpui", "dep:gpui_platform", "dep:gpui-component", "dep:gpui-kit-assets"]
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order", "arbitrary_precision"] }
+toml = "1.2.3"
+ureq = { version = "3.6.0", default-features = false, features = ["rustls", "platform-verifier"] }
+base64 = "0.23.1"
+flate2 = "1"
+gpui = { version = "0.3.0", default-features = false, optional = true }
+gpui-component = { version = "1.1.0", features = ["tree-sitter"], optional = true }
+gpui-kit-assets = { version = "1.1.0", optional = true }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "x11", "wayland", "runtime_shaders"], optional = true }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+brotli-decompressor = "6.4.2"
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }

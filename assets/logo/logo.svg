@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8462EC"/>
+      <stop offset="1" stop-color="#5632BE"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#ground)"/>
+  <!-- The strap of the bag -->
+  <path d="M286 560 C286 150 738 150 738 560" fill="none" stroke="#C4552B" stroke-width="44"/>
+  <!-- The letter -->
+  <g transform="rotate(-7 512 460)">
+    <rect x="352" y="318" width="320" height="300" rx="28" fill="#FFF6E9"/>
+    <path d="M380 350 L512 462 L644 350" fill="none" stroke="#6B46D9" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- The bag, its flap and its clasp -->
+  <rect x="226" y="500" width="572" height="310" rx="72" fill="#F6AC82"/>
+  <path d="M298 500 H726 A72 72 0 0 1 798 572 L548 692 Q512 708 476 692 L226 572 A72 72 0 0 1 298 500 Z" fill="#E0713F"/>
+  <rect x="464" y="640" width="96" height="96" rx="30" fill="#FFF6E9"/>
+</svg>
