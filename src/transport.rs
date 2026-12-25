@@ -177,11 +177,21 @@ impl Client {
             Error::Timeout(_) => anyhow!("timed out after {} s", self.limits.timeout.as_secs()),
             Error::HostNotFound => anyhow!("host not found"),
             // Kept as text so that a network error is never mistaken for a closed output pipe.
-            other => anyhow!("request failed: {other}"),
+            other => anyhow!("request failed: {}", readable(&other.to_string())),
         }
     }
+}
+
+/// The TLS library writes the words of macOS about a certificate as debug output.
+fn readable(error: &str) -> String {
+    let Some((_, reason)) = error.split_once("invalid peer certificate: ") else { return error.to_owned() };
+    let words = reason.strip_prefix("Other(OtherError(\"").and_then(|words| words.strip_suffix("\"))"));
+    format!("the certificate of the server was not accepted: {}", words.unwrap_or(reason))
 }
 
 fn too_large(limit: u64) -> anyhow::Error {
     anyhow!("response body is larger than {limit} bytes; raise --max-size to accept it")
 }
+
+#[cfg(test)]
+mod tests;
