@@ -31,10 +31,11 @@ pub fn import_into(
         requests.push((RequestName::parse(&format!("{folder}/{name}"))?, request));
     }
     // Checked before anything is written, so that a refused import leaves nothing behind.
-    if if_exists == IfExists::Fail {
+    if if_exists != IfExists::Replace {
         let saved = store.names()?;
         if let Some((name, _)) = requests.iter().find(|(name, _)| saved.contains(name)) {
-            bail!("request `{name}` already exists; pass --force to replace it, or --into another folder");
+            let hint = if_exists.hint("pass --force to replace it, or --into another folder");
+            bail!("request `{name}` already exists{hint}");
         }
     }
     for (name, request) in &requests {

@@ -16,7 +16,12 @@ fn folders_come_and_go_with_their_requests() {
     workspace.succeed(&["copy", "users/admin/create", "users/list"]);
     assert_eq!(workspace.succeed(&["list", "users"]).stdout.lines().count(), 2);
     assert_eq!(workspace.succeed(&["list"]).stdout.lines().count(), 3);
-    assert!(workspace.fail(&["copy", "top", "users/list"]).contains("already exists"));
+    for command in ["copy", "rename"] {
+        let reason = workspace.fail(&[command, "top", "users/list"]);
+        // These commands have no --force to suggest.
+        assert!(reason.contains("already exists") && !reason.contains("--force"), "{reason}");
+    }
+    assert!(workspace.fail(&["save", "top", "http://h.test/"]).contains("--force"));
 
     workspace.succeed(&["rename", "users/admin/create", "create"]);
     assert!(!workspace.dir.join("requests/users/admin").exists());

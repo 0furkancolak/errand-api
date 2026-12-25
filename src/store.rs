@@ -67,12 +67,19 @@ impl fmt::Display for RequestName {
 #[derive(Clone, Copy, PartialEq)]
 pub enum IfExists {
     Fail,
+    /// Fails too, for commands that have the option.
+    SuggestForce,
     Replace,
 }
 
 impl IfExists {
     pub fn from_force(force: bool) -> Self {
-        if force { Self::Replace } else { Self::Fail }
+        if force { Self::Replace } else { Self::SuggestForce }
+    }
+
+    /// The end of the message for a name that is taken.
+    pub fn hint(self, advice: &str) -> String {
+        if self == Self::SuggestForce { format!("; {advice}") } else { String::new() }
     }
 }
 
@@ -88,8 +95,9 @@ impl RequestStore {
 
     pub fn save(&self, name: &RequestName, request: &SavedRequest, if_exists: IfExists) -> Result<PathBuf> {
         let path = self.path_of(name);
-        if if_exists == IfExists::Fail && path.try_exists()? {
-            bail!("request `{name}` already exists; pass --force to replace it");
+        if if_exists != IfExists::Replace && path.try_exists()? {
+            let hint = if_exists.hint("pass --force to replace it");
+            bail!("request `{name}` already exists{hint}");
         }
         let text = toml::to_string_pretty(request)?;
         ensure!(
