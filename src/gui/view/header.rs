@@ -18,6 +18,7 @@ use crate::gui::theme::{BODY, COMMAND, SECONDARY};
 use crate::gui::workbench::Workbench;
 use crate::gui::{CancelSending, NewCell, RunChapter, ToggleMargin, keys};
 
+const OPEN_TAB_TINT: f32 = 0.18;
 const EVERYTHING: &str = "All cells";
 
 impl Workbench {
@@ -41,10 +42,10 @@ impl Workbench {
             .child(
                 div()
                     .px_4()
-                    .pt_2()
+                    .py_2()
                     .flex()
                     .gap_4()
-                    .items_end()
+                    .items_center()
                     .border_b_1()
                     .border_color(border)
                     .child(self.render_chapters(cx))
@@ -172,12 +173,11 @@ impl Workbench {
             .overflow_x_scroll()
             .flex()
             .gap_1()
-            .items_end()
+            .items_center()
             .child(all)
             .children(folders)
     }
 
-    /// The tab of the open chapter has the color of the page, so that it looks joined to it.
     fn render_chapter(&self, index: usize, chapter: Option<String>, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let is_open = self.notebook.chapter() == chapter.as_deref();
@@ -186,20 +186,16 @@ impl Workbench {
             .id(("chapter", index))
             .flex_none()
             .px_3()
-            .h(px(32.))
+            .h(px(28.))
             .flex()
             .items_center()
-            .rounded_t(theme.radius)
+            .rounded(theme.radius)
             .cursor_pointer()
             .text_size(BODY)
             .child(label)
             .on_click(cx.listener(move |this, _, window, cx| this.open_chapter(chapter.clone(), window, cx)));
         if is_open {
-            tab.bg(theme.background)
-                .border_t_2()
-                .border_color(theme.info)
-                .font_weight(FontWeight::SEMIBOLD)
-                .into_any_element()
+            tab.bg(theme.info.opacity(OPEN_TAB_TINT)).font_weight(FontWeight::SEMIBOLD).into_any_element()
         } else {
             let foreground = theme.foreground;
             tab.text_color(theme.muted_foreground).hover(|tab| tab.text_color(foreground)).into_any_element()
@@ -225,7 +221,6 @@ impl Workbench {
         };
         div()
             .flex_none()
-            .pb_2()
             .flex()
             .gap_2()
             .items_center()

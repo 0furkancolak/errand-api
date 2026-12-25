@@ -34,7 +34,8 @@ HTTP isteği kaydeder ve gönderir (küçük Postman).
 - Response status, duration, headers and a JSON tree that folds and can be searched by words or path, with copy and history.
 - Sensitive headers are masked here too. The window and the command line share their logic.
 - Sending and formatting never block the window. Closing it or pressing Cmd+Q ends the program.
-- Its own look: warm paper, violet and peach, chapters as index tabs, with designed empty, loading and error states.
+- Its own look: warm paper, violet and peach, chapters as tabs whose open one is filled, never a line that
+  bends around rounded corners, with designed empty, loading and error states.
 - Light and dark theme, keyboard use, usable in a small window. The state logic is tested without a window.
 
 ## Done

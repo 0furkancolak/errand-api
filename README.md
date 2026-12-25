@@ -159,7 +159,7 @@ Girişteki gizli değer bir değişkenden gelmek zorundadır, açık yazılırsa
 
 - **Komut satırı** en üsttedir. `POST {{base_url}}/users {"name": "Ada"}` yazılıp Enter'a basılınca yeni bir hücre açılır ve
   gönderilir. curl komutu yapıştırılabilir. Başka sözcükler kayıtlı isteklerde aranır.
-- **Bölümler** klasörlerdir, defterin yan etiketleri gibi görünür. "Run chapter" bölümü yukarıdan aşağı çalıştırır.
+- **Bölümler** klasörlerdir; açık olan renkli zeminle belli olur. "Run chapter" bölümü yukarıdan aşağı çalıştırır.
 - **Değişkenler** renkli kapsüldür: mor ortam dosyasından, turuncu bir yanıttan gelir, kırmızı eksiktir. Üzerine
   gelince değeri görünür (gizliyse `***`), tıklanınca yalnızca bu oturum için değer verilebilir.
 - **Yanıt ağacı** açılıp kapanır; sözcükle veya `$.items[0]` gibi bir yolla aranır. Satırın üzerindeki düğmeler değeri
