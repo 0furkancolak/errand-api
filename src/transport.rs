@@ -1,13 +1,20 @@
+mod clock;
 mod decode;
 mod redirect;
 
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
 use ureq::http::{HeaderMap, HeaderValue, StatusCode, header};
 use ureq::tls::{RootCerts, TlsConfig};
+use ureq::unversioned::resolver::DefaultResolver;
+use ureq::unversioned::transport::{Connector, DefaultConnector};
 use ureq::{Agent, Body, Error, http};
 
+use self::clock::ConnectClock;
+pub use self::clock::Timing;
+use crate::cookies::CookieJar;
 use crate::limited_read::read_up_to;
 use crate::mask::mask_url;
 use crate::request::ResolvedRequest;
@@ -33,7 +40,7 @@ pub struct Response {
     pub headers: HeaderMap,
     /// Already unpacked when the server compressed it.
     pub body: Vec<u8>,
-    pub duration: Duration,
+    pub timing: Timing,
     /// The redirects that were followed to get here.
     pub hops: Vec<Hop>,
 }
@@ -43,9 +50,14 @@ pub struct Hop {
     pub masked_target: String,
 }
 
+/// Shared by all requests of a session.
+pub type SharedCookies = Arc<Mutex<CookieJar>>;
+
 #[derive(Clone)]
 pub struct Client {
     agent: Agent,
+    clock: ConnectClock,
+    cookies: Option<SharedCookies>,
     limits: Limits,
     redirects: Redirects,
 }
@@ -53,7 +65,7 @@ pub struct Client {
 impl Client {
     pub fn new(limits: Limits, redirects: Redirects) -> Self {
         let tls = TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build();
-        let agent = Agent::config_builder()
+        let config = Agent::config_builder()
             .tls_config(tls)
             .user_agent(USER_AGENT)
             .http_status_as_error(false)
@@ -62,9 +74,17 @@ impl Client {
             .max_redirects_will_error(false)
             // A redirect may come from a server that closes right after it, so nothing is reused.
             .max_idle_connections(0)
-            .build()
-            .into();
-        Self { agent, limits, redirects }
+            .build();
+        let clock = ConnectClock::default();
+        let connector = DefaultConnector::new().chain(clock.clone());
+        let agent = Agent::with_parts(config, connector, DefaultResolver::default());
+        Self { agent, clock, cookies: None, limits, redirects }
+    }
+
+    /// Without this, cookies that servers set are ignored.
+    pub fn with_cookies(mut self, cookies: Option<SharedCookies>) -> Self {
+        self.cookies = cookies;
+        self
     }
 
     /// Closes the connection, so that a `send` running on another thread fails at once.
@@ -75,6 +95,7 @@ impl Client {
 
     pub fn send(&self, mut request: ResolvedRequest) -> Result<Response> {
         let started = Instant::now();
+        let mut began = started;
         let mut hops = Vec::new();
         request
             .headers_mut()
@@ -82,6 +103,8 @@ impl Client {
             .or_insert(HeaderValue::from_static(decode::ACCEPTED_ENCODINGS));
         loop {
             let response = self.exchange(&request, started)?;
+            let answered = Instant::now();
+            self.keep_cookies(&request, response.headers());
             if self.redirects == Redirects::Follow
                 && let Some(next) = redirect::next_request(&request, response.status(), response.headers())?
             {
@@ -91,9 +114,12 @@ impl Client {
                 let masked_target = mask_url(&next.uri().to_string());
                 hops.push(Hop { status: response.status(), masked_target });
                 request = next;
+                began = Instant::now();
                 continue;
             }
-            return self.finish(response, started, hops);
+            let (parts, body) = self.read_body(response)?;
+            let timing = Timing::new(started, began, self.clock.last_connected(), answered);
+            return Ok(Response { status: parts.status, headers: parts.headers, body, timing, hops });
         }
     }
 
@@ -102,7 +128,9 @@ impl Client {
         if remaining.is_zero() {
             return Err(self.describe(Error::Timeout(ureq::Timeout::Global)));
         }
-        let (parts, body) = request.clone().into_parts();
+        let mut request = request.clone();
+        self.add_cookies(&mut request);
+        let (parts, body) = request.into_parts();
         let result = match body {
             Some(body) => self.run(http::Request::from_parts(parts, body), remaining),
             None => self.run(http::Request::from_parts(parts, ()), remaining),
@@ -119,14 +147,29 @@ impl Client {
         self.agent.run(request)
     }
 
-    fn finish(&self, response: http::Response<Body>, started: Instant, hops: Vec<Hop>) -> Result<Response> {
+    fn read_body(&self, response: http::Response<Body>) -> Result<(http::response::Parts, Vec<u8>)> {
         let limit = self.limits.max_response_bytes;
         let (parts, body) = response.into_parts();
         let body = read_up_to(body.into_reader(), limit)
             .map_err(|error| self.describe(Error::from(error)))?
             .ok_or_else(|| too_large(limit))?;
         let body = decode::decode(&parts.headers, body, limit)?;
-        Ok(Response { status: parts.status, headers: parts.headers, body, duration: started.elapsed(), hops })
+        Ok((parts, body))
+    }
+
+    fn keep_cookies(&self, request: &ResolvedRequest, headers: &HeaderMap) {
+        if let Some(cookies) = &self.cookies {
+            cookies.lock().unwrap_or_else(PoisonError::into_inner).store(request.uri(), headers);
+        }
+    }
+
+    /// A `Cookie` header in the request itself wins over the kept ones.
+    fn add_cookies(&self, request: &mut ResolvedRequest) {
+        let Some(cookies) = &self.cookies else { return };
+        let kept = cookies.lock().unwrap_or_else(PoisonError::into_inner).header_for(request.uri());
+        if let Some(kept) = kept {
+            request.headers_mut().entry(header::COOKIE).or_insert(kept);
+        }
     }
 
     fn describe(&self, error: Error) -> anyhow::Error {

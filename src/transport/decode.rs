@@ -3,18 +3,23 @@
 use std::io::{self, Read};
 
 use anyhow::{Result, anyhow};
+use brotli_decompressor::Decompressor;
 use flate2::read::{DeflateDecoder, MultiGzDecoder, ZlibDecoder};
+use ruzstd::decoding::StreamingDecoder;
 use ureq::http::{HeaderMap, header};
 
 use super::too_large;
 use crate::limited_read::read_up_to;
 
-pub const ACCEPTED_ENCODINGS: &str = "gzip, deflate";
+pub const ACCEPTED_ENCODINGS: &str = "gzip, deflate, br, zstd";
+const BROTLI_BUFFER_BYTES: usize = 4096;
 
 #[derive(Clone, Copy)]
 enum Encoding {
     Gzip,
     Deflate,
+    Brotli,
+    Zstd,
 }
 
 /// The limit applies to the unpacked size too, because a small body can unpack to a huge one.
@@ -42,6 +47,8 @@ fn known_encodings(headers: &HeaderMap) -> Option<Vec<Encoding>> {
             match name.trim().to_ascii_lowercase().as_str() {
                 "gzip" | "x-gzip" => encodings.push(Encoding::Gzip),
                 "deflate" => encodings.push(Encoding::Deflate),
+                "br" => encodings.push(Encoding::Brotli),
+                "zstd" => encodings.push(Encoding::Zstd),
                 "identity" | "" => {}
                 _ => return None,
             }
@@ -55,8 +62,23 @@ fn unpack(encoding: Encoding, body: &[u8], limit: u64) -> io::Result<Option<Vec<
         Encoding::Gzip => Box::new(MultiGzDecoder::new(body)),
         Encoding::Deflate if has_zlib_header(body) => Box::new(ZlibDecoder::new(body)),
         Encoding::Deflate => Box::new(DeflateDecoder::new(body)),
+        Encoding::Brotli => Box::new(Decompressor::new(body, BROTLI_BUFFER_BYTES)),
+        Encoding::Zstd => return unpack_zstd(body, limit),
     };
     read_up_to(reader, limit)
+}
+
+/// The data may consist of several frames, and the decoder stops after each of them.
+fn unpack_zstd(mut body: &[u8], limit: u64) -> io::Result<Option<Vec<u8>>> {
+    let mut unpacked = Vec::new();
+    while !body.is_empty() {
+        let frame = StreamingDecoder::new(&mut body).map_err(io::Error::other)?;
+        match read_up_to(frame, limit - unpacked.len() as u64)? {
+            Some(part) => unpacked.extend(part),
+            None => return Ok(None),
+        }
+    }
+    Ok(Some(unpacked))
 }
 
 /// The standard asks for a zlib wrapper, but some servers send bare deflate data.

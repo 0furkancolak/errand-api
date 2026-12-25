@@ -148,7 +148,7 @@ impl From<&Response> for Answer {
         };
         Self {
             status: response.status.to_string(),
-            duration: format_duration(response.duration),
+            duration: format_duration(response.timing.total()),
             size: format_size(response.body.len()),
             outcome: Outcome::from(response.status),
             notes,

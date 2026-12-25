@@ -92,7 +92,7 @@ fn refuses_what_it_would_get_wrong_without_echoing_secrets() {
 fn exports_variables_by_name() {
     let command =
         r#"curl '{{base}}/a' -X PATCH -H 'Authorization: Bearer {{token}}' -H 'Content-Type: x/y' -d "it's""#;
-    let exported = export(&request(command));
+    let exported = export(&request(command)).unwrap();
     let expected = r"curl \
   -X PATCH \
   -H 'Authorization: Bearer {{token}}' \
@@ -108,7 +108,7 @@ fn exports_literal_secrets_as_variables() {
     let secret = request(
         "curl 'h.test/?a=1&api_key=hunter2&b=2' -H 'X-Auth-Token: hunter2' --form-string password=hunter2",
     );
-    let exported = export(&secret);
+    let exported = export(&secret).unwrap();
     assert!(!exported.value.contains("hunter2"), "{}", exported.value);
     for expected in ["a=1&api_key={{api_key}}&b=2", "X-Auth-Token: {{x_auth_token}}", "password={{password}}"]
     {
@@ -125,8 +125,7 @@ fn an_exported_request_can_be_imported_again() {
         method: Method::Get,
         url: "https://h.test/a?b=[1]&c=ş".to_owned(),
         headers: vec![header("X-Empty:"), header("X-A: 'b' \"c\" $d")],
-        body: None,
-        form: Vec::new(),
+        ..Default::default()
     };
     let with_body = SavedRequest { body: Some("@a\n`b`".to_owned()), method: Method::Post, ..plain.clone() };
     let empty_body = SavedRequest { body: Some(String::new()), method: Method::Delete, ..plain.clone() };
@@ -134,7 +133,7 @@ fn an_exported_request_can_be_imported_again() {
     let with_form = SavedRequest { form, method: Method::Post, ..plain.clone() };
     let head = SavedRequest { method: Method::Head, ..plain.clone() };
     for request in [plain, with_body, empty_body, with_form, head] {
-        let command = export(&request).value;
+        let command = export(&request).unwrap().value;
         assert_eq!(import(&command).unwrap().value, request, "{command}");
     }
 }

@@ -66,6 +66,14 @@ pub fn join(base: &Uri, location: &str) -> Result<Uri> {
     parse_url(&format!("{origin}{path}{query}"))
 }
 
+/// Adds to the query of an address that may still hold variables.
+pub fn add_query(url: &str, query: &str) -> String {
+    let (address, fragment) = url.split_once('#').map_or((url, None), |(a, f)| (a, Some(f)));
+    let separator = if address.contains('?') { '&' } else { '?' };
+    let fragment = fragment.map(|fragment| format!("#{fragment}")).unwrap_or_default();
+    format!("{address}{separator}{query}{fragment}")
+}
+
 fn remove_dot_segments(path: &str) -> String {
     let mut kept: Vec<&str> = Vec::new();
     for segment in path.split('/').skip(1) {

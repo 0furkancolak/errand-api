@@ -3,9 +3,12 @@ use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::code::Language;
 use crate::request::Method;
+use crate::session::Cookies;
 use crate::transport::{Limits, Redirects};
 
+const NO_HISTORY_VARIABLE: &str = "ERRAND_API_NO_HISTORY";
 const DEFAULT_TIMEOUT_SECONDS: u64 = 30;
 const MAX_TIMEOUT_SECONDS: u64 = 3600;
 const DEFAULT_MAX_RESPONSE_BYTES: u64 = 10 * 1024 * 1024;
@@ -29,16 +32,39 @@ pub enum Command {
     Save(SaveArgs),
     /// Change parts of a saved request
     Edit(EditArgs),
-    /// List the saved requests
-    List,
+    /// List the saved requests, or only those in a folder
+    List { folder: Option<String> },
     /// Send a saved request and print the response
     Send(SendArgs),
-    /// Delete a saved request
+    /// Send every request of a folder in order and check what is expected of the responses
+    Run(RunArgs),
+    /// Copy a saved request to a new name
+    Copy { from: String, to: String },
+    /// Give a saved request a new name, which may be in another folder
+    Rename { from: String, to: String },
+    /// Delete a saved request and its history
     Delete { name: String },
     /// Save a curl command as a request
     Import(ImportArgs),
-    /// Print a saved request as a curl command
-    Export { name: String },
+    /// Save every request of a Postman collection or an OpenAPI 3 file
+    ImportFile(ImportFileArgs),
+    /// Print a saved request as a curl command or as code
+    Export {
+        name: String,
+
+        #[arg(long = "as", value_enum, value_name = "LANGUAGE", default_value_t)]
+        language: Language,
+    },
+    /// List the kept responses of a request, newest first
+    History(HistoryArgs),
+    /// Compare two kept responses, by default the last two of a request
+    Diff(DiffArgs),
+    /// List the variables that a request or a folder needs, and which of them are missing
+    Vars(VarsArgs),
+    /// List the environment files, and what each of them lacks for a request or a folder
+    Envs { target: Option<String> },
+    /// Delete the captured values and cookies of a named session
+    Forget { session: String },
     /// Open the window
     Gui(SendOptions),
 }
@@ -77,9 +103,21 @@ pub struct EditArgs {
     #[arg(long, value_name = "NAME")]
     pub remove_header: Vec<String>,
 
-    /// Remove the body or the form
-    #[arg(long, conflicts_with_all = ["body", "body_file", "form"])]
+    /// Remove the body, the form or the GraphQL query
+    #[arg(long, conflicts_with_all = ["body", "body_file", "form", "graphql"])]
     pub no_body: bool,
+
+    /// Remove the way to log in
+    #[arg(long, conflicts_with = "auth")]
+    pub no_auth: bool,
+
+    /// Remove every capture
+    #[arg(long, conflicts_with = "capture")]
+    pub no_capture: bool,
+
+    /// Remove every expectation
+    #[arg(long, conflicts_with = "expect")]
+    pub no_expect: bool,
 }
 
 /// What `save` sets and `edit` replaces.
@@ -104,6 +142,97 @@ pub struct RequestParts {
     /// Form field as "name=text" or "name=@file", can be repeated
     #[arg(short = 'F', long, value_name = "FIELD")]
     pub form: Vec<String>,
+
+    /// GraphQL query, sent as JSON
+    #[arg(long, value_name = "QUERY", conflicts_with_all = ["body", "body_file", "form"])]
+    pub graphql: Option<String>,
+
+    /// Variables of the GraphQL query as a JSON object
+    #[arg(long, value_name = "JSON", requires = "graphql")]
+    pub graphql_variables: Option<String>,
+
+    /// Way to log in: "bearer {{token}}", "basic user:{{password}}", "header X-API-Key: {{key}}" or
+    /// "query api_key={{key}}"
+    #[arg(long)]
+    pub auth: Option<String>,
+
+    /// Keep a part of the response as a variable, such as "token = json $.token" or
+    /// "next = header Location"; can be repeated, and `edit` replaces all of them
+    #[arg(long, value_name = "CAPTURE")]
+    pub capture: Vec<String>,
+
+    /// What the response must be, such as "status 2xx", "time < 500", "header X-Id exists" or
+    /// "json $.name == Ada"; can be repeated, and `edit` replaces all of them
+    #[arg(long, value_name = "EXPECTATION", allow_hyphen_values = true)]
+    pub expect: Vec<String>,
+
+    /// Place in the folder for `run`; lower numbers go first
+    #[arg(long, value_name = "NUMBER")]
+    pub order: Option<u32>,
+}
+
+#[derive(Args)]
+pub struct RunArgs {
+    /// Folder or request; everything when left out
+    pub target: Option<String>,
+
+    /// Do not send the rest after the first failure
+    #[arg(long)]
+    pub stop_on_failure: bool,
+
+    #[command(flatten)]
+    pub options: SendOptions,
+}
+
+#[derive(Args)]
+pub struct ImportFileArgs {
+    /// Postman collection (JSON) or OpenAPI 3 description (JSON or YAML)
+    pub file: PathBuf,
+
+    /// Folder for the requests; by default it is named after the collection
+    #[arg(long, value_name = "FOLDER")]
+    pub into: Option<String>,
+
+    /// Replace saved requests that have the same names
+    #[arg(long)]
+    pub force: bool,
+}
+
+#[derive(Args)]
+pub struct HistoryArgs {
+    #[arg(required_unless_present = "clear")]
+    pub name: Option<String>,
+
+    /// Print the kept response with this number, counted from 1
+    #[arg(long, value_name = "NUMBER", conflicts_with = "clear")]
+    pub show: Option<usize>,
+
+    /// Delete the history of the request, or all history when no name is given
+    #[arg(long)]
+    pub clear: bool,
+}
+
+#[derive(Args)]
+pub struct DiffArgs {
+    /// A request, or one of its responses such as `users/list@2`
+    pub before: String,
+
+    /// Another request or response to compare with
+    pub after: Option<String>,
+}
+
+#[derive(Args)]
+pub struct VarsArgs {
+    /// Folder or request; everything when left out
+    pub target: Option<String>,
+
+    /// Environment file, as for `send`
+    #[arg(short, long, value_name = "FILE")]
+    pub env: Option<PathBuf>,
+
+    /// Also look for values captured in this session
+    #[arg(long, value_name = "NAME")]
+    pub session: Option<String>,
 }
 
 #[derive(Args)]
@@ -123,13 +252,18 @@ pub struct ImportArgs {
 pub struct SendArgs {
     pub name: String,
 
+    /// Print only this part of a JSON response, such as "$.orders[0].id"
+    #[arg(long, value_name = "PATH")]
+    pub select: Option<String>,
+
     #[command(flatten)]
     pub options: SendOptions,
 }
 
 #[derive(Args)]
 pub struct SendOptions {
-    /// File with NAME=value lines [default: default.env in the request folder, if it exists]
+    /// File with NAME=value lines, or `staging` for `staging.env` in the request folder
+    /// [default: default.env in the request folder, if it exists]
     #[arg(short, long, value_name = "FILE")]
     pub env: Option<PathBuf>,
 
@@ -146,6 +280,18 @@ pub struct SendOptions {
     #[arg(long, value_name = "BYTES", default_value_t = DEFAULT_MAX_RESPONSE_BYTES,
           value_parser = clap::value_parser!(u64).range(1..=LARGEST_MAX_RESPONSE_BYTES))]
     pub max_size: u64,
+
+    /// Keep the cookies that servers set and send them back until the command ends
+    #[arg(long)]
+    pub cookies: bool,
+
+    /// Keep captured values and cookies in a file for later commands
+    #[arg(long, value_name = "NAME")]
+    pub session: Option<String>,
+
+    /// Do not keep the responses [env: ERRAND_API_NO_HISTORY=1]
+    #[arg(long)]
+    pub no_history: bool,
 }
 
 impl SendOptions {
@@ -155,5 +301,13 @@ impl SendOptions {
 
     pub fn redirects(&self) -> Redirects {
         if self.follow { Redirects::Follow } else { Redirects::Show }
+    }
+
+    pub fn cookies(&self) -> Cookies {
+        if self.cookies || self.session.is_some() { Cookies::Keep } else { Cookies::Ignore }
+    }
+
+    pub fn keeps_history(&self) -> bool {
+        !self.no_history && std::env::var_os(NO_HISTORY_VARIABLE).is_none_or(|value| value.is_empty())
     }
 }

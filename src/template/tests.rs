@@ -41,3 +41,18 @@ fn rejects_broken_syntax_without_echoing_it() {
     let message = error_of("{{pass word}}");
     assert!(message.contains("invalid variable name") && !message.contains("pass word"));
 }
+
+#[test]
+fn a_filter_makes_a_value_fit_its_place() {
+    let lookup = |_: &str| Some("a \"b\"&c/ğ");
+    assert_eq!(expand("{{x|url}}", lookup).unwrap(), "a%20%22b%22%26c%2F%C4%9F");
+    assert_eq!(expand("{{ x | json }}", lookup).unwrap(), "a \\\"b\\\"&c/ğ");
+    assert_eq!(expand("{{x}}", lookup).unwrap(), "a \"b\"&c/ğ");
+    assert!(error_of("{{host|nope}}").contains("unknown filter at byte 2"));
+}
+
+#[test]
+fn keeps_filters_when_the_text_around_them_changes() {
+    assert_eq!(map_literals("a{{x|url}}b", str::to_uppercase).unwrap(), "A{{x|url}}B");
+    assert_eq!(into_json_string("\"{{x}}{{y|url}}").unwrap(), "\\\"{{x|json}}{{y|url}}");
+}

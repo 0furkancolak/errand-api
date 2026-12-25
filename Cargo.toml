@@ -22,3 +22,6 @@ gpui = { version = "0.3.0", default-features = false, optional = true }
 gpui-component = { version = "1.1.0", features = ["tree-sitter"], optional = true }
 gpui-kit-assets = { version = "1.1.0", optional = true }
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "x11", "wayland", "runtime_shaders"], optional = true }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+brotli-decompressor = "6.4.2"
+serde-saphyr = { version = "3.1.0", default-features = false, features = ["deserialize"] }

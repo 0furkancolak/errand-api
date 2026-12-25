@@ -8,12 +8,14 @@ use clap::ValueEnum;
 use ureq::http::{HeaderName, header};
 
 use super::Noted;
+use crate::address::add_query;
+use crate::auth::Auth;
 use crate::form::{FieldContent, FormField};
 use crate::limited_read::read_text;
 use crate::mask::is_sensitive;
 use crate::request::{Header, Method, SavedRequest};
 use crate::store::MAX_REQUEST_FILE_BYTES;
-use crate::{shell_words, template};
+use crate::{percent, shell_words, template};
 
 const FORM_TYPE: &str = "application/x-www-form-urlencoded";
 const JSON_TYPE: &str = "application/json";
@@ -131,6 +133,7 @@ struct CurlParts {
     data_type: Option<&'static str>,
     keeps_type_unset: bool,
     form: Vec<FormField>,
+    auth: Option<Auth>,
     data_goes_to_query: bool,
     notes: Vec<String>,
 }
@@ -151,6 +154,9 @@ impl CurlParts {
                     "cookie files are not supported"
                 );
                 self.add_header("Cookie", &value)?;
+            }
+            "user" if template::has_variables(&value) => {
+                self.auth = Some(Auth::try_from(format!("basic {value}"))?);
             }
             "user" => self.add_header("Authorization", &basic_credentials(&value)?)?,
             "data" | "data-ascii" => self.add_data(read_data(value, LineEnds::Remove)?),
@@ -235,7 +241,15 @@ impl CurlParts {
         let has_content = body.is_some() || !self.form.is_empty();
         let implied = if has_content { Method::Post } else { Method::Get };
         let method = self.method.unwrap_or(implied);
-        let request = SavedRequest { method, url, headers: self.headers, body, form: self.form };
+        let request = SavedRequest {
+            method,
+            url,
+            headers: self.headers,
+            body,
+            form: self.form,
+            auth: self.auth,
+            ..Default::default()
+        };
         request.validate()?;
         Ok(Noted { value: request, notes: self.notes })
     }
@@ -258,7 +272,6 @@ fn parse_method(name: &str) -> Result<Method> {
 }
 
 fn basic_credentials(user: &str) -> Result<String> {
-    ensure!(!template::has_variables(user), "write an Authorization header with a variable instead");
     ensure!(user.contains(':'), "a password is expected after `:`");
     Ok(format!("Basic {}", STANDARD.encode(user)))
 }
@@ -290,27 +303,8 @@ fn encode_data(value: &str) -> Result<String> {
     };
     let names_a_file = name.contains('@') || (name.is_empty() && value.starts_with('@'));
     ensure!(!names_a_file, "files are not supported");
-    let text = template::map_literals(text, percent_encode)?;
+    let text = template::map_literals(text, percent::encode)?;
     Ok(if name.is_empty() { text } else { format!("{name}={text}") })
-}
-
-fn percent_encode(text: &str) -> String {
-    let mut encoded = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
-            encoded.push(char::from(byte));
-        } else {
-            encoded += &format!("%{byte:02X}");
-        }
-    }
-    encoded
-}
-
-fn add_query(url: &str, query: &str) -> String {
-    let (address, fragment) = url.split_once('#').map_or((url, None), |(a, f)| (a, Some(f)));
-    let separator = if address.contains('?') { '&' } else { '?' };
-    let fragment = fragment.map(|fragment| format!("#{fragment}")).unwrap_or_default();
-    format!("{address}{separator}{query}{fragment}")
 }
 
 fn parse_form_field(field: String) -> Result<FormField> {

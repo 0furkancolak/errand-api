@@ -42,6 +42,14 @@ impl FormField {
         template::check_syntax(template).with_context(|| format!("form field {}", self.name))
     }
 
+    /// The part that may hold variables.
+    pub fn into_template(self) -> String {
+        match self.content {
+            FieldContent::Text(text) => text,
+            FieldContent::File { path, .. } => path,
+        }
+    }
+
     /// A saved request can be sent from any folder, so its files need whole paths.
     pub fn with_absolute_path(mut self) -> Result<Self> {
         if let FieldContent::File { path, .. } = &mut self.content

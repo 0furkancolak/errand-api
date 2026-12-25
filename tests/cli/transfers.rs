@@ -80,7 +80,7 @@ fn unpacks_a_compressed_response_within_the_limit() {
     let server = MockServer::start(gzip_reply(br#"{"a":1}"#));
     workspace.succeed(&["save", "a", &server.url]);
     assert_eq!(workspace.succeed(&["send", "a"]).stdout, "{\n  \"a\": 1\n}\n");
-    assert!(server.received().head.contains("accept-encoding: gzip, deflate\r\n"));
+    assert!(server.received().head.contains("accept-encoding: gzip, deflate, br, zstd\r\n"));
 
     // Far smaller than the limit on the wire, far larger when unpacked.
     let server = MockServer::start(gzip_reply(&vec![b'x'; 1024 * 1024]));

@@ -5,9 +5,12 @@ use serde_json::Value;
 use crate::form::{FieldContent, FormField};
 use crate::mask::{MASK, is_sensitive, mask_header, mask_url};
 use crate::request::SavedRequest;
+use crate::rule::{Check, Verdict};
 use crate::store::RequestName;
-use crate::transport::Response;
+use crate::transport::{Response, Timing};
 
+pub const PASSED: &str = "ok  ";
+pub const FAILED: &str = "FAIL";
 const LONGEST_METHOD: usize = "OPTIONS".len();
 
 #[derive(Clone, Copy, PartialEq)]
@@ -32,6 +35,13 @@ pub fn request_summary(request: &SavedRequest) -> String {
     for header in &request.headers {
         summary += &format!("> {}: {}\n", header.name, mask_header(&header.name, &header.value));
     }
+    if let Some(auth) = &request.auth {
+        // Its secret is always the name of a variable.
+        summary += &format!("> auth {}\n", escape_controls(&String::from(auth.clone())));
+    }
+    if request.graphql.is_some() {
+        summary += "> graphql query\n";
+    }
     summary
 }
 
@@ -41,6 +51,7 @@ pub fn response_summary(response: &Response) -> String {
         summary += &format!("< {}, continued at {}\n", hop.status, escape_controls(&hop.masked_target));
     }
     summary += &format!("< {}\n", status_line(response));
+    summary += &format!("< time: {}\n", timing_line(&response.timing));
     for line in header_lines(response) {
         summary += &format!("< {line}\n");
     }
@@ -48,8 +59,26 @@ pub fn response_summary(response: &Response) -> String {
 }
 
 pub fn status_line(response: &Response) -> String {
-    let milliseconds = response.duration.as_millis();
+    let milliseconds = response.timing.total().as_millis();
     format!("{} ({milliseconds} ms, {} bytes)", response.status, response.body.len())
+}
+
+fn timing_line(timing: &Timing) -> String {
+    let steps =
+        [("connect", timing.connect), ("first byte", timing.first_byte), ("download", timing.download)];
+    let redirects = Some(("redirects", timing.redirects)).filter(|(_, time)| !time.is_zero());
+    let steps = redirects.into_iter().chain(steps);
+    steps.map(|(name, time)| format!("{name} {} ms", time.as_millis())).collect::<Vec<_>>().join(", ")
+}
+
+/// One line for each checked rule and each captured value. Values are not shown, as they may be secret.
+pub fn rule_lines(checks: &[Check], captured: &[(String, String)]) -> String {
+    let checks = checks.iter().map(|check| match &check.verdict {
+        Verdict::Passed => format!("{PASSED} {}", check.rule),
+        Verdict::Failed(reason) => format!("{FAILED} {}: {reason}", check.rule),
+    });
+    let captured = captured.iter().map(|(name, _)| format!("= captured {{{{{name}}}}}"));
+    checks.chain(captured).map(|line| escape_controls(&line) + "\n").collect()
 }
 
 /// The response headers, with secret values hidden.

@@ -10,7 +10,7 @@ use crate::template::is_variable_name;
 const MAX_ENV_FILE_BYTES: u64 = 1024 * 1024;
 const QUOTES: [char; 2] = ['"', '\''];
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Variables(HashMap<String, String>);
 
 impl Variables {
@@ -24,6 +24,10 @@ impl Variables {
 
     pub fn get(&self, name: &str) -> Option<&str> {
         self.0.get(name).map(String::as_str)
+    }
+
+    pub fn set(&mut self, name: &str, value: &str) {
+        self.0.insert(name.to_owned(), value.to_owned());
     }
 
     /// Errors mention only the line number, because the line may hold a secret.

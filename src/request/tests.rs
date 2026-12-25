@@ -1,13 +1,7 @@
 use super::*;
 
 fn request(url: &str) -> SavedRequest {
-    SavedRequest {
-        method: Method::Get,
-        url: url.to_owned(),
-        headers: Vec::new(),
-        body: None,
-        form: Vec::new(),
-    }
+    SavedRequest { method: Method::Get, url: url.to_owned(), headers: Vec::new(), ..Default::default() }
 }
 
 fn header(line: &str) -> Result<Header> {
