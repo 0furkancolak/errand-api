@@ -83,10 +83,14 @@ pub fn rule_lines(checks: &[Check], captured: &[(String, String)]) -> String {
 
 /// The response headers, with secret values hidden.
 pub fn header_lines(response: &Response) -> impl Iterator<Item = String> {
-    response.headers.iter().map(|(name, value)| {
-        let value = String::from_utf8_lossy(value.as_bytes());
-        format!("{name}: {}", escape_controls(&mask_header(name.as_str(), &value)))
-    })
+    response
+        .headers
+        .iter()
+        .map(|(name, value)| header_line(name.as_str(), &String::from_utf8_lossy(value.as_bytes())))
+}
+
+pub fn header_line(name: &str, value: &str) -> String {
+    format!("{name}: {}", escape_controls(&mask_header(name, value)))
 }
 
 fn form_field(field: &FormField) -> String {

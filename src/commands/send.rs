@@ -44,7 +44,7 @@ impl Sender {
         let performed = perform(&self.client, &self.session.add_to(self.variables.clone()), request)?;
         self.session.keep(&performed.captured);
         if let Some(history) = &self.history {
-            keep_going(history.record(name, Entry::new(&performed.response)));
+            keep_going(history.record(name, Entry::new(&performed.response, &performed.secrets)));
         }
         Ok(performed)
     }

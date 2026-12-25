@@ -219,7 +219,9 @@ olduğu gibi çalışır.
 - Alınan değer ortam dosyasındaki aynı adlı değerin önüne geçer. `run` ve pencere onları bellekte tutar; `--session`
   verilirse `sessions/<ad>.json` dosyasına yazılır. Bu dosyadaki değerler ve çerezler maskelenmez, yalnızca sahibi okuyabilir.
 - Geçmiş `history/<ad>.json` dosyasındadır: istek başına en çok 20 yanıt, gövdenin ilk 128 KB'ı. Gizli başlıklar ve adı
-  gizli görünen JSON alanları yazılmadan önce `***` yapılır.
+  gizli görünen JSON alanları yazılmadan önce `***` yapılır. Programın bildiği gizli değerler (adı gizli görünen veya
+  girişte kullanılan değişkenler; ortam dosyasından, oturumdan veya o yanıttan) başlıkların ve gövdenin neresinde geçerse
+  geçsin gizlenir: düz, JSON, URL ve HTML kaçışlı, Base64 içinde.
 - Çerez yalnızca onu veren ana makineye, `Path`, `Secure` ve süre kurallarına uyarak geri gider.
 - Form dosyası kaydedilmez, tam yolu kaydedilir ve gönderirken okunur. Bir istekte en çok 100 MiB form gönderilebilir.
 - `export` adı gizli görünen başlık ve form alanlarında açık yazılmış değeri yazmaz, yerine bir değişken adı koyar ve bunu
@@ -248,7 +250,7 @@ olduğu gibi çalışır.
 | `env_file.rs`, `template.rs` | Ortam dosyası ve `{{değişken}}` doldurma |
 | `transport.rs`, `transport/` | Gönderme, yönlendirme, sıkıştırma, süre ve boyut sınırı |
 | `curl.rs`, `curl/`, `shell_words.rs` | curl komutuna ve curl komutundan çevirme |
-| `display.rs`, `mask.rs` | Çıktı ve gizleme |
+| `display.rs`, `mask.rs`, `secrets.rs` | Çıktı, ada göre gizleme ve bilinen gizli değerleri bulma |
 | `gui.rs`, `gui/` | Pencere. `notebook.rs`, `command_line.rs`, `capsule.rs`, `json_tree.rs`, `draft.rs`, `environment.rs` ve `exchange.rs` pencereden bağımsızdır, `workbench/` düğmelerin işini yapar, `view/` yalnızca çizer |
 
 Testler gerçek programı `127.0.0.1` üzerinde, sistemin seçtiği portu dinleyen sahte bir sunucuyla çalıştırır.
@@ -287,8 +289,10 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 - JSON yolu tek bir değeri gösterir: `$.a[0]["b c"]`. Joker, dilim ve süzgeç yoktur. Çok değerli bir başlıkta kurallar
   ilkine bakar.
 - Çerezin `Domain` özelliği dikkate alınmaz: alt alan adlarına çerez gitmez.
-- Geçmişteki maskeleme alan adına bakar. Adı sıradan bir alandaki veya JSON olmayan gövdedeki gizli değer dosyaya
-  yazılır; böyle istekler için `--no-history` kullanılabilir.
+- Geçmişte bilinen gizli değerlerden 4 karakterden kısa olanlar aranmaz, yoksa ilgisiz metinler de gizlenirdi. Buna
+  karşılık `password=test` gibi sıradan bir değer, geçtiği her yerde `***` olur. Programın bilmediği gizli değer (sunucunun
+  sıradan adlı bir alanda verdiği yeni jeton, saklanan çerezin gövdeye yansıması) ve başka biçime çevrilmiş (özet, sıkıştırma)
+  değer tanınmaz. Böyle istekler için `--no-history` kullanılabilir.
 - Swagger 2 dosyaları ve Postman betikleri içe aktarılmaz. OpenAPI'de ağdaki `$ref` izlenmez. Aktarılamayanlar tek tek
   bildirilir.
 - GraphQL için şema okuma ve tamamlama, istekler için koşul ve döngü, OAuth akışı, WebSocket yoktur.

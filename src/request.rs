@@ -146,17 +146,15 @@ impl SavedRequest {
         templates.extend(plain.body);
         templates.extend(plain.form.into_iter().map(FormField::into_template));
         templates.extend(self.expect.iter().map(|expectation| expectation.text().to_owned()));
-        let mut names = Vec::new();
-        for template in &templates {
-            for segment in template::parse(template)? {
-                if let Segment::Variable(variable) = segment
-                    && !names.iter().any(|name| name == variable.name)
-                {
-                    names.push(variable.name.to_owned());
-                }
-            }
-        }
-        Ok(names)
+        names_in(&templates)
+    }
+
+    /// Variables whose values log in, whatever they are called.
+    pub fn login_variable_names(&self) -> Result<Vec<String>> {
+        let headers = self.headers.iter().filter(|header| is_sensitive(&header.name));
+        let mut templates: Vec<_> = headers.map(|header| header.value.clone()).collect();
+        templates.extend(self.auth.iter().map(|auth| auth.secret().to_owned()));
+        names_in(&templates)
     }
 
     fn validate_form(&self) -> Result<()> {
@@ -206,6 +204,21 @@ impl SavedRequest {
         }
         Ok(request)
     }
+}
+
+/// Each name once, in the order of its first use.
+fn names_in(templates: &[String]) -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for template in templates {
+        for segment in template::parse(template)? {
+            if let Segment::Variable(variable) = segment
+                && !names.iter().any(|name| name == variable.name)
+            {
+                names.push(variable.name.to_owned());
+            }
+        }
+    }
+    Ok(names)
 }
 
 impl PlainRequest {

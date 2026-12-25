@@ -171,7 +171,7 @@ impl Job {
         }
         answer.captured = performed.captured.iter().map(|(name, _)| name.clone()).collect();
         if let Some((history, name)) = &self.history
-            && let Err(error) = history.record(name, Entry::new(&performed.response))
+            && let Err(error) = history.record(name, Entry::new(&performed.response, &performed.secrets))
         {
             answer.notes.push(format!("{error:#}"));
         }

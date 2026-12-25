@@ -1,6 +1,7 @@
 //! The last responses of each saved request, kept in a file next to the requests.
 //!
-//! Headers and JSON fields with secret names are masked before anything is written.
+//! Headers and JSON fields with secret names are masked before anything is written, and so are the
+//! values that the program knows to be secret.
 
 use std::collections::VecDeque;
 use std::fs::{self, File};
@@ -9,13 +10,14 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::calendar;
-use crate::display::header_lines;
+use crate::display::header_line;
 use crate::limited_read::read_text;
 use crate::mask::{MASK, is_sensitive, mask_url};
 use crate::private_file;
+use crate::secrets::Secrets;
 use crate::store::RequestName;
 use crate::transport::Response;
 
@@ -50,15 +52,16 @@ pub struct History {
 }
 
 impl Entry {
-    pub fn new(response: &Response) -> Self {
-        let body = masked_body(&response.body);
+    pub fn new(response: &Response, secrets: &Secrets) -> Self {
+        // Cut only after masking, so that no secret is cut in two.
+        let body = masked_body(&response.body, secrets);
         let shown = body.as_deref().map(|text| &text[..text.floor_char_boundary(MAX_BODY_BYTES)]);
         Self {
             at: calendar::now(),
             status: response.status.to_string(),
             milliseconds: response.timing.total().as_millis() as u64,
             size: response.body.len(),
-            headers: header_lines(response).collect(),
+            headers: masked_headers(response, secrets),
             is_cut: shown.map(str::len) != body.as_deref().map(str::len),
             body: shown.map(str::to_owned),
         }
@@ -131,25 +134,59 @@ fn ignore_missing(result: std::io::Result<()>) -> std::io::Result<()> {
     }
 }
 
-fn masked_body(body: &[u8]) -> Option<String> {
-    if let Ok(mut json) = serde_json::from_slice::<Value>(body) {
-        mask_json(&mut json);
-        return serde_json::to_string_pretty(&json).ok();
-    }
-    std::str::from_utf8(body).ok().map(str::to_owned)
+fn masked_headers(response: &Response, secrets: &Secrets) -> Vec<String> {
+    let headers = response.headers.iter().map(|(name, value)| {
+        let value = secrets.hide(&String::from_utf8_lossy(value.as_bytes()));
+        header_line(name.as_str(), &value)
+    });
+    headers.collect()
 }
 
-fn mask_json(value: &mut Value) {
+fn masked_body(body: &[u8], secrets: &Secrets) -> Option<String> {
+    let text = secrets.hide(std::str::from_utf8(body).ok()?);
+    // The whole body can be one captured value, which would not be found in its parts.
+    if text.trim() == MASK {
+        return Some(text);
+    }
+    match serde_json::from_slice(body) {
+        Ok(mut json) => {
+            mask_json(&mut json, secrets);
+            serde_json::to_string_pretty(&json).ok()
+        }
+        Err(_) => Some(text),
+    }
+}
+
+fn mask_json(value: &mut Value, secrets: &Secrets) {
     match value {
-        Value::Array(items) => items.iter_mut().for_each(mask_json),
-        Value::Object(fields) => {
-            for (name, value) in fields {
-                if is_sensitive(name) { hide_values(value) } else { mask_json(value) }
+        Value::Array(items) => items.iter_mut().for_each(|item| mask_json(item, secrets)),
+        Value::Object(fields) => *fields = masked_fields(std::mem::take(fields), secrets),
+        Value::String(text) => {
+            *text = secrets.hide(text);
+            if text.contains("://") {
+                *text = mask_url(text);
             }
         }
-        Value::String(text) if text.contains("://") => *text = mask_url(text),
-        _ => {}
+        Value::Number(number) => {
+            let text = number.to_string();
+            if secrets.hide(&text) != text {
+                *value = MASK.into();
+            }
+        }
+        Value::Null | Value::Bool(_) => {}
     }
+}
+
+fn masked_fields(fields: Map<String, Value>, secrets: &Secrets) -> Map<String, Value> {
+    let masked = fields.into_iter().map(|(name, mut value)| {
+        if is_sensitive(&name) {
+            hide_values(&mut value)
+        } else {
+            mask_json(&mut value, secrets)
+        }
+        (secrets.hide(&name), value)
+    });
+    masked.collect()
 }
 
 /// Keeps the shape and hides everything inside.

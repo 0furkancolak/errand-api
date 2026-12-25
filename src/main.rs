@@ -24,6 +24,7 @@ mod private_file;
 mod request;
 mod rule;
 mod runner;
+mod secrets;
 mod session;
 mod shell_words;
 mod store;

@@ -58,3 +58,30 @@ fn history_can_be_switched_off_for_good() {
     let sent = workspace.command(&["send", "a"]).env("ERRAND_API_NO_HISTORY", "1").output().unwrap();
     assert!(sent.status.success() && !workspace.dir.join("history").exists());
 }
+
+#[test]
+fn hides_known_secrets_that_the_server_sends_back() {
+    let echo = |body: &str| {
+        let head = "HTTP/1.1 200 OK\r\nX-Echo: got pa%22ss/w%26rd";
+        Reply::Bytes(format!("{head}\r\nContent-Length: {}\r\n\r\n{body}", body.len()).into_bytes())
+    };
+    let server = MockServer::start_series(vec![
+        echo(r#"{"id": "fresh-value", "data": {"variables": {"i": "pa\"ss/w&rd"}}}"#),
+        // The Base64 text is `ada:pa"ss/w&rd`.
+        echo("plain pa\"ss/w&rd, pa%22ss%2Fw%26rd, YWRhOnBhInNzL3cmcmQ=, fresh-value, other-login, Ada"),
+    ]);
+    let workspace = Workspace::new();
+    let variables = format!("url={}\npassword=pa\"ss/w&rd\nwho=other-login\n", server.url);
+    std::fs::write(workspace.dir.join("default.env"), variables).unwrap();
+    let body = r#"{"i": "{{password|json}}"}"#;
+    workspace.succeed(&["save", "a", "{{url}}", "-d", body, "--capture", "token = json $.id"]);
+    workspace.succeed(&["save", "b", "{{url}}", "--auth", "bearer {{who}}"]);
+    workspace.succeed(&["send", "a", "--session", "s"]);
+    workspace.succeed(&["send", "b", "--session", "s"]);
+
+    let kept = |name: &str| std::fs::read_to_string(workspace.dir.join(name)).unwrap();
+    let (first, second) = (kept("history/a.json"), kept("history/b.json"));
+    assert!(first.contains("x-echo: got ***") && !first.contains("fresh"), "{first}");
+    assert!(!first.contains("ss/w"), "{first}");
+    assert!(second.contains("plain ***, ***, ***, ***, ***, Ada"), "{second}");
+}

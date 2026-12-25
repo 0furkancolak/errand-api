@@ -17,7 +17,8 @@ pub enum Auth {
 }
 
 impl Auth {
-    fn secret(&self) -> &str {
+    /// Always holds a variable.
+    pub fn secret(&self) -> &str {
         match self {
             Self::Bearer(token) => token,
             Self::Basic { password, .. } => password,

@@ -3,8 +3,10 @@
 use anyhow::Result;
 
 use crate::env_file::Variables;
+use crate::mask::is_sensitive;
 use crate::request::SavedRequest;
 use crate::rule::{Check, Evidence, Verdict};
+use crate::secrets::Secrets;
 use crate::template;
 use crate::transport::{Client, Response};
 
@@ -13,6 +15,8 @@ pub struct Performed {
     pub checks: Vec<Check>,
     /// Names and values for the requests that follow.
     pub captured: Vec<(String, String)>,
+    /// What must not be written to the history.
+    pub secrets: Secrets,
 }
 
 pub fn perform(client: &Client, variables: &Variables, request: &SavedRequest) -> Result<Performed> {
@@ -31,7 +35,21 @@ pub fn perform(client: &Client, variables: &Variables, request: &SavedRequest) -
             }),
         }
     }
-    Ok(Performed { response, checks, captured })
+    let secrets = known_secrets(variables, &captured, request)?;
+    Ok(Performed { response, checks, captured, secrets })
+}
+
+/// Values whose variable has a secret name, or is used as a login whatever its name is.
+fn known_secrets(
+    variables: &Variables,
+    captured: &[(String, String)],
+    request: &SavedRequest,
+) -> Result<Secrets> {
+    let login_names = request.login_variable_names()?;
+    let new_values = captured.iter().map(|(name, value)| (name.as_str(), value.as_str()));
+    let is_secret = |name: &str| is_sensitive(name) || login_names.iter().any(|login| login == name);
+    let secrets = variables.iter().chain(new_values).filter(|(name, _)| is_secret(name));
+    Ok(Secrets::new(secrets.map(|(_, value)| value)))
 }
 
 /// Running a whole folder is a test, so an error status fails it unless the request says otherwise.

@@ -152,3 +152,30 @@ fn a_job_applies_the_rules_of_the_request() {
     assert_eq!(finished.answer.captured, ["id"]);
     assert_eq!(finished.answer.tree.visible("").len(), 2);
 }
+
+#[test]
+fn a_job_keeps_no_known_secret_in_the_history() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(PATIENCE)).unwrap();
+        assert!(stream.read(&mut [0; 1024]).unwrap() > 0);
+        stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{\"i\":\"hunter2\"}").unwrap();
+    });
+    let dir = std::env::temp_dir().join(format!("errand-api-job-history-{}", std::process::id()));
+    let name = RequestName::parse("a").unwrap();
+    let mut variables = Variables::default();
+    variables.set("password", "hunter2");
+    let job = Job {
+        client: client(),
+        variables,
+        request: SavedRequest { url, ..Default::default() },
+        purpose: Purpose::Single,
+        history: Some((History::new(&dir), name.clone())),
+    };
+    job.perform().unwrap();
+    let body = History::new(&dir).entry(&name, 1).unwrap().body;
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(body.unwrap(), "{\n  \"i\": \"***\"\n}");
+}
