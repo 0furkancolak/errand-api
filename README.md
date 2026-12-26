@@ -43,6 +43,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install errand-api
 ```
 
+Kurulum dosyaları [son sürümün sayfasında](https://github.com/0furkancolak/errand-api/releases/latest): Mac için `.dmg`, Windows için `-setup.exe`, Debian ve Ubuntu için `.deb`. Windows dosyası imzasız olduğu için ilk açılışta uyarı çıkar.
+
 Paketler [Releases](https://github.com/0furkancolak/errand-api/releases) sayfasından elle de indirilebilir. Pencere bütün
 paketlerde vardır.
 
@@ -358,6 +360,6 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 
 ## Lisans
 
-[MIT](LICENSE). Programın içindeki açık kaynak kütüphanelerin ve simgelerin lisansları
+[Apache-2.0](LICENSE). Programın içindeki açık kaynak kütüphanelerin ve simgelerin lisansları
 [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır. Güvenlik sorunları için [SECURITY.md](SECURITY.md)
 okunabilir.

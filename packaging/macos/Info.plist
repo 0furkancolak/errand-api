@@ -5,7 +5,7 @@
     <key>CFBundleIdentifier</key>
     <string>io.github.0furkancolak.errand-api</string>
     <key>CFBundleName</key>
-    <string>errand-api</string>
+    <string>Errand API</string>
     <key>CFBundleExecutable</key>
     <string>errand-api</string>
     <key>CFBundleIconFile</key>

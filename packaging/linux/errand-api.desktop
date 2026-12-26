@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=errand-api
+Name=Errand API
 Comment=Save, send and check HTTP requests
 Comment[tr]=HTTP isteklerini kaydeder, gönderir ve denetler
 Exec=errand-api gui

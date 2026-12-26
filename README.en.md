@@ -36,6 +36,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install errand-api
 ```
 
+Installers are on [the page of the latest release](https://github.com/0furkancolak/errand-api/releases/latest): `.dmg` for Mac, `-setup.exe` for Windows, `.deb` for Debian and Ubuntu. The Windows file is not signed, so Windows warns when it is opened.
+
 The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/errand-api/releases) page.
 All of them contain the window.
 
@@ -101,4 +103,4 @@ or an expectation is not met.
 
 ## License
 
-[MIT](LICENSE). The licenses of the included open source software are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+[Apache-2.0](LICENSE). The licenses of the included open source software are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
