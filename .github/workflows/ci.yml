@@ -21,3 +21,32 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libvulkan1 libxkbcommon-x11-dev libwayland-dev libfontconfig1-dev
       - run: cargo clippy --locked --all-targets --features gui -- -D warnings
       - run: cargo test --locked --features gui
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      # The tests compare files byte by byte, so Git must not change their line ends.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt; rustup default stable
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets --features gui -- -D warnings
+      - run: cargo test --locked --features gui
+      - run: packaging/package.sh
+        shell: bash
+      # The machine has no graphics card, so Windows draws in software.
+      - run: |
+          $program = Get-Item dist/*/errand-api.exe
+          & $program save orders/list '{{base_url}}/orders?page=1' -H 'Accept: application/json' --expect 'status 200'
+          & $program save orders/create '{{base_url}}/orders' -d 'name=Ada'
+          Set-Content sample/default.env 'base_url=http://127.0.0.1:8000'
+          packaging/windows/open-window.ps1 -Program $program -Picture window.png -Arguments gui
+          packaging/windows/open-window.ps1 -Program $program -Picture start.png -Arguments $null
+        env:
+          ERRAND_API_DIR: sample
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window
+          path: "*.png"

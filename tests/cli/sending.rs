@@ -1,6 +1,6 @@
 use std::io::Read;
 use std::net::TcpListener;
-use std::process::Stdio;
+use std::process::{Child, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::mock_server::{MockServer, Reply};
@@ -174,15 +174,36 @@ fn reports_a_refused_connection() {
     assert!(workspace_with(&url).fail(&["send", "users"]).contains("error: request failed"));
 }
 
+#[cfg(windows)]
+const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+
+#[cfg(unix)]
+fn interrupt(child: &Child) {
+    let kill = std::process::Command::new("kill").args(["-INT", &child.id().to_string()]).status();
+    assert!(kill.unwrap().success());
+}
+
+/// What Ctrl+Break does in a console. Ctrl+C cannot be sent to a single program.
+#[cfg(windows)]
+fn interrupt(child: &Child) {
+    use windows_sys::Win32::System::Console::{CTRL_BREAK_EVENT, GenerateConsoleCtrlEvent};
+
+    // SAFETY: the call takes no pointers, and the child leads a process group of its own.
+    assert_ne!(unsafe { GenerateConsoleCtrlEvent(CTRL_BREAK_EVENT, child.id()) }, 0);
+}
+
 #[test]
 fn an_interrupt_ends_the_program_and_its_connection() {
     let server = MockServer::start(Reply::Hang(Vec::new()));
     let workspace = workspace_with(&server.url);
-    let mut child = workspace.command(&["send", "users"]).stderr(Stdio::null()).spawn().unwrap();
+    let mut command = workspace.command(&["send", "users"]);
+    // Ctrl+Break is sent to a process group, which must not contain the tests.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NEW_PROCESS_GROUP);
+    let mut child = command.stderr(Stdio::null()).spawn().unwrap();
     server.received();
 
-    let kill = std::process::Command::new("kill").args(["-INT", &child.id().to_string()]).status();
-    assert!(kill.unwrap().success());
+    interrupt(&child);
     server.wait_until_client_leaves();
     assert!(!child.wait().unwrap().success());
 }

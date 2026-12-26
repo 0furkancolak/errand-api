@@ -28,6 +28,11 @@ impl RequestName {
         );
         let folders = name.matches(SEPARATOR).count();
         ensure!(folders <= MAX_FOLDER_DEPTH, "invalid request name; use up to {MAX_FOLDER_DEPTH} folders");
+        ensure!(
+            !cfg!(windows) || !name.split(SEPARATOR).any(is_special_on_windows),
+            "invalid request name; Windows uses names like `con` and `nul` for devices, and a name \
+             cannot end with a dot there"
+        );
         Ok(Self(name.to_owned()))
     }
 
@@ -62,6 +67,18 @@ impl fmt::Display for RequestName {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
+}
+
+/// Windows would write to a device instead of a file, whatever the extension is, and it leaves out a
+/// dot at the end of a folder.
+fn is_special_on_windows(name: &str) -> bool {
+    const DEVICES: [&str; 4] = ["con", "prn", "aux", "nul"];
+    const NUMBERED_DEVICES: [&str; 2] = ["com", "lpt"];
+    let stem = name.split('.').next().unwrap_or(name).to_ascii_lowercase();
+    let has_number =
+        |device: &str| matches!(stem.strip_prefix(device).map(str::as_bytes), Some([b'1'..=b'9']));
+    let is_device = DEVICES.contains(&stem.as_str()) || NUMBERED_DEVICES.into_iter().any(has_number);
+    is_device || name.ends_with('.')
 }
 
 #[derive(Clone, Copy, PartialEq)]

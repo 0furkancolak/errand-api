@@ -57,9 +57,9 @@ pub fn install(cx: &mut App) -> Result<()> {
     Ok(())
 }
 
-/// `None` keeps the font of the system, which is the right one on macOS.
+/// `None` keeps the font of the system. Only Linux has none that is made for programs.
 fn interface_font(cx: &App) -> Option<SharedString> {
-    if cfg!(target_os = "macos") {
+    if !cfg!(target_os = "linux") {
         return None;
     }
     let installed = cx.text_system().all_font_names();

@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use clap::{Args, Parser, Subcommand};
 
-use crate::app_bundle;
 use crate::code::Language;
 use crate::request::Method;
 use crate::session::Cookies;
@@ -21,7 +20,14 @@ const LARGEST_MAX_RESPONSE_BYTES: u64 = 1024 * 1024 * 1024;
 #[derive(Parser)]
 #[command(version)]
 pub struct Cli {
-    /// Folder with the saved requests [env: ERRAND_API_DIR] [default: ~/.config/errand-api]
+    #[cfg_attr(
+        unix,
+        doc = "Folder with the saved requests [env: ERRAND_API_DIR] [default: ~/.config/errand-api]"
+    )]
+    #[cfg_attr(
+        windows,
+        doc = "Folder with the saved requests [env: ERRAND_API_DIR] [default: %APPDATA%\\errand-api]"
+    )]
     #[arg(long, global = true, value_name = "FOLDER")]
     pub dir: Option<PathBuf>,
 
@@ -34,11 +40,22 @@ impl Cli {
     pub fn read() -> Self {
         let mut arguments: Vec<OsString> = std::env::args_os().collect();
         let has_only_its_name = arguments.len() <= 1;
-        if has_only_its_name && std::env::current_exe().is_ok_and(|program| app_bundle::contains(&program)) {
+        if has_only_its_name && is_opened_by_double_click() {
             arguments = vec![env!("CARGO_PKG_NAME").into(), WINDOW_COMMAND.into()];
         }
         Self::parse_from(arguments)
     }
+}
+
+#[cfg(unix)]
+fn is_opened_by_double_click() -> bool {
+    std::env::current_exe().is_ok_and(|program| crate::app_bundle::contains(&program))
+}
+
+/// Windows then opens a new console, while a shell shares its own.
+#[cfg(windows)]
+fn is_opened_by_double_click() -> bool {
+    crate::own_console::exists()
 }
 
 #[derive(Subcommand)]

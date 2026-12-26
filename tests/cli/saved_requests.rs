@@ -1,5 +1,4 @@
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::process::Stdio;
 
 use crate::workspace::{Outcome, Workspace};
@@ -16,7 +15,11 @@ fn saves_a_readable_private_file() {
     for expected in ["method = \"POST\"", "url = \"{{base_url}}/users\"", "\"Accept: text/plain\"", "a\nb"] {
         assert!(text.contains(expected), "{expected} is missing in {text}");
     }
-    assert_eq!(std::fs::metadata(path).unwrap().permissions().mode() & 0o777, 0o600);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(path).unwrap().permissions().mode() & 0o777, 0o600);
+    }
 }
 
 #[test]

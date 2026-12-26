@@ -37,7 +37,7 @@ fn a_relative_path_becomes_absolute_unless_a_variable_starts_it() {
     let FieldContent::File { path, .. } = field("a=@x.txt").with_absolute_path().unwrap().content else {
         panic!("not a file");
     };
-    assert!(Path::new(&path).is_absolute() && path.ends_with("/x.txt"));
+    assert!(Path::new(&path).is_absolute() && Path::new(&path).ends_with("x.txt"));
     assert_eq!(field("a=@{{dir}}/x").with_absolute_path().unwrap(), field("a=@{{dir}}/x"));
 }
 

@@ -67,6 +67,8 @@ actions!(
 
 pub fn run(workspace: Workspace, options: SendOptions) -> Result<()> {
     screen::check()?;
+    #[cfg(windows)]
+    crate::own_console::close();
     screen::application().with_assets(theme::Icons).run(move |cx: &mut App| {
         gpui_component::init(cx);
         if let Err(error) = theme::install(cx) {

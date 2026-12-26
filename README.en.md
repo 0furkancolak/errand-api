@@ -21,9 +21,29 @@ command line, or in an optional window.
 
 ## Install
 
-From a release, once there is one: on macOS move `errand-api.app` to Applications and open it. If the package is not
-notarized, macOS blocks the first start until you choose "Open Anyway" in System Settings > Privacy & Security. On Linux
-copy `errand-api` to `~/.local/bin`, and the contents of `share` to `~/.local/share`.
+**macOS**, with [Homebrew](https://brew.sh). The package runs on Apple Silicon and Intel:
+
+```sh
+brew install --cask 0furkancolak/tap/errand-api
+```
+
+The package for **Linux** is on the Releases page.
+
+**Windows**, with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install errand-api
+```
+
+The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/errand-api/releases) page.
+All of them contain the window.
+
+- **macOS (Apple Silicon and Intel):** move `errand-api.app` to Applications and open it. The package is signed and approved
+  by Apple.
+- **Linux (x86_64):** copy `errand-api` to `~/.local/bin`, and the contents of `share` to `~/.local/share`.
+- **Windows (x86_64):** copy `errand-api.exe` to a folder on your `PATH`. A double click opens the window. The package is not
+  signed, so Windows warns when a copy downloaded by hand is opened.
 
 From source, with a current stable Rust and a C compiler:
 
@@ -37,12 +57,15 @@ Vulkan driver.
 
 ## Examples
 
-Put your variables into `~/.config/errand-api/default.env`:
+Put your variables into `~/.config/errand-api/default.env`, on Windows `%APPDATA%\errand-api\default.env`:
 
 ```
 base_url=http://127.0.0.1:8000
 password=demo-password
 ```
+
+The quotes are those of the shells of macOS and Linux. `cmd.exe` does not know single quotes, and Windows PowerShell 5 drops
+the double quotes inside them; there `--body-file` reads a body from a file.
 
 ```console
 $ errand-api save orders/sign-in '{{base_url}}/login' -d '{"password": "{{password|json}}"}' \
@@ -61,9 +84,15 @@ or an expectation is not met.
 
 ## Limits
 
+- On Windows the tests run on a Windows Server 2022 machine of GitHub. The window was opened there without a graphics card
+  and a picture of it was checked, but nobody has used it by hand. HTTPS, the certificate store of Windows, the file dialog
+  and the clipboard were not tried there.
+- On Windows the files get the access rules of their folder. Your profile is closed to other users, but another folder, chosen
+  with `--dir` or `ERRAND_API_DIR`, may not be. Names of devices such as `con` and `nul`, and names that end with a dot, cannot
+  be used for requests. An exported curl command is meant for the shells of macOS and Linux.
 - Tried on macOS 27.3, Apple M4: the command line against local servers, and the window with its menus and shortcuts in
   light and dark. Not tried there: a certificate that is trusted in the Keychain, the clipboard, mouse clicks, choosing a
-  file in the file dialog, Intel processors and older versions of macOS.
+  file in the file dialog, and older versions of macOS. The Intel version is tried with Rosetta, not on a real Intel Mac.
 - The new look of the window was not tried on Linux yet. The one before it was tried on X11, not on Wayland.
 - No HTTP/2, WebSocket, OAuth flow or scripts. Swagger 2 files are not imported.
 - Request files, environment files and named sessions are not encrypted. The history hides only secrets that the program can

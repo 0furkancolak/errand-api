@@ -2,6 +2,9 @@ use super::*;
 use crate::form::FormField;
 use crate::request::{Header, Method, SavedRequest};
 
+/// Importing makes a path absolute, and this one is already.
+const PICTURE: &str = if cfg!(windows) { r"C:\x y\z.png" } else { "/x y/z.png" };
+
 fn request(command: &str) -> SavedRequest {
     import(command).unwrap().value
 }
@@ -52,9 +55,10 @@ fn understands_the_forms_options_come_in() {
         (Method::Head, vec!["Authorization: Basic bWU6cHc=".into()])
     );
 
-    let form = request("curl h.test -F a=b -F 'f=@\"/x/y.png\"' --form-string 'g=@h'");
+    let command = format!("curl h.test -F a=b -F 'f=@\"{PICTURE}\"' --form-string 'g=@h'");
+    let form = request(&command);
     let fields: Vec<String> = form.form.into_iter().map(String::from).collect();
-    assert_eq!(fields, ["a=b", "f=@/x/y.png", "g=\\@h"]);
+    assert_eq!(fields, ["a=b", &format!("f=@{PICTURE}"), "g=\\@h"]);
 }
 
 #[test]
@@ -129,7 +133,7 @@ fn an_exported_request_can_be_imported_again() {
     };
     let with_body = SavedRequest { body: Some("@a\n`b`".to_owned()), method: Method::Post, ..plain.clone() };
     let empty_body = SavedRequest { body: Some(String::new()), method: Method::Delete, ..plain.clone() };
-    let form = vec![field("a=\\@b;type=c"), field("f=@/x y.png;type=image/png")];
+    let form = vec![field("a=\\@b;type=c"), field(&format!("f=@{PICTURE};type=image/png"))];
     let with_form = SavedRequest { form, method: Method::Post, ..plain.clone() };
     let head = SavedRequest { method: Method::Head, ..plain.clone() };
     for request in [plain, with_body, empty_body, with_form, head] {

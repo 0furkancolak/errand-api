@@ -82,8 +82,19 @@ fn dir_from_environment() -> Result<PathBuf> {
         ensure!(!dir.is_empty(), "{DIR_VARIABLE} is empty; set it to a folder or unset it");
         return Ok(dir.into());
     }
-    let home = std::env::home_dir().context("home folder not found; pass --dir")?;
+    let settings = settings_folder().context("home folder not found; pass --dir")?;
     // A relative folder would depend on where the program was started.
-    ensure!(home.is_absolute(), "home folder not found; pass --dir");
-    Ok(home.join(".config").join("errand-api"))
+    ensure!(settings.is_absolute(), "home folder not found; pass --dir");
+    Ok(settings.join("errand-api"))
+}
+
+/// The place where all programs of the user keep their settings.
+#[cfg(unix)]
+fn settings_folder() -> Option<PathBuf> {
+    std::env::home_dir().map(|home| home.join(".config"))
+}
+
+#[cfg(windows)]
+fn settings_folder() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(PathBuf::from)
 }

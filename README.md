@@ -28,14 +28,30 @@ satırından veya isteğe bağlı pencereden kullanılabilir.
 
 ## Kurulum
 
-**Hazır paket.** Yayımlanmış bir sürüm varsa deponun Releases sayfasından işletim sisteminize uygun paketi
-indirebilirsiniz.
+**macOS**, [Homebrew](https://brew.sh) ile. Paket Apple Silicon ve Intel işlemcide çalışır:
 
-- macOS: `errand-api.app` dosyasını Uygulamalar klasörüne taşıyıp çift tıklayabilirsiniz; pencere açılır. Paket Apple
-  tarafından onaylanmadıysa macOS ilk açılışı engeller; Sistem Ayarları > Gizlilik ve Güvenlik altında "Yine de Aç"
-  seçilebilir. Yanındaki `errand-api` programı terminal içindir.
+```sh
+brew install --cask 0furkancolak/tap/errand-api
+```
+
+**Linux** için paket Releases sayfasındadır.
+
+**Windows**, [Scoop](https://scoop.sh) ile:
+
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install errand-api
+```
+
+Paketler [Releases](https://github.com/0furkancolak/errand-api/releases) sayfasından elle de indirilebilir. Pencere bütün
+paketlerde vardır.
+
+- macOS (Apple Silicon ve Intel): `errand-api.app` dosyasını Uygulamalar klasörüne taşıyıp çift tıklayabilirsiniz;
+  pencere açılır. Paket imzalı ve Apple onaylıdır. Yanındaki `errand-api` programı terminal içindir.
 - Linux: `errand-api` programını `~/.local/bin` klasörüne, `share` klasörünün içindekileri `~/.local/share` klasörüne
   kopyalayabilirsiniz; program uygulama menüsünde görünür.
+- Windows (x86_64): `.zip` içindeki `errand-api.exe` dosyasını `PATH` üzerindeki bir klasöre kopyalayabilirsiniz. Çift
+  tıklayınca pencere açılır. Paket imzasızdır, elle indirilirse Windows ilk açılışta uyarır.
 
 **Kaynaktan.** Güncel kararlı Rust (1.101 ile denendi; pencere için daha eskisi yetmeyebilir) ve bir C derleyicisi
 gerekir (macOS'ta Xcode komut satırı araçları). Depo klasöründe:
@@ -50,7 +66,8 @@ Vulkan sürücüsü (`mesa-vulkan-drivers`) gerekir. Paketi `packaging/package.s
 
 ## Çalıştırma
 
-Önce değişkenlerin durduğu `~/.config/errand-api/default.env` dosyasını oluşturabilirsiniz:
+Önce değişkenlerin durduğu `~/.config/errand-api/default.env` (Windows'ta `%APPDATA%\errand-api\default.env`) dosyasını
+oluşturabilirsiniz:
 
 ```
 # Yorum satırı
@@ -61,7 +78,9 @@ token=demo-token
 Adres `http://` veya `https://` ile başlamalıdır. Tırnaksız bir değerde boşluktan sonra gelen `#` yorum başlatır;
 böyle bir değer tırnak içinde yazılabilir: `parola="a #1"`. Satır başındaki `export` yok sayılır.
 
-Ardından istek kaydedilip gönderilebilir:
+Ardından istek kaydedilip gönderilebilir. Örnekler macOS ve Linux kabuklarına göre yazıldı. `cmd.exe` tek tırnağı
+tanımaz, Windows PowerShell 5 de tek tırnak içindeki çift tırnakları programa iletmez; orada gövde `--body-file` ile
+dosyadan verilebilir.
 
 ```console
 $ errand-api save create-user '{{base_url}}/users' \
@@ -177,7 +196,7 @@ Girişteki gizli değer bir değişkenden gelmek zorundadır, açık yazılırsa
 ### Pencere
 
 `errand-api gui` aynı istek klasörünü pencerede açar. `errand-api.app` çift tıklanınca da aynı pencere açılır ve
-`~/.config/errand-api` klasörünü kullanır. Solda kayıtlı istekler, sağda seçili istek, onun altında yanıtı durur.
+`~/.config/errand-api` klasörünü kullanır (Windows'ta `errand-api.exe` ve `%APPDATA%\errand-api`). Solda kayıtlı istekler, sağda seçili istek, onun altında yanıtı durur.
 
 - **Üstteki alana** `POST {{base_url}}/users {"name": "Ada"}` yazılıp Enter'a basılınca yeni bir istek açılır ve
   gönderilir. curl komutu yapıştırılabilir. Başka sözcükler kayıtlı isteklerde aranır.
@@ -196,7 +215,7 @@ Girişteki gizli değer bir değişkenden gelmek zorundadır, açık yazılırsa
 - İstekler kaydedilmeden arasında gezilebilir; pencere kapanırken kaydedilmemiş istek varsa sorulur.
 - Tema sistemin açık/koyu ayarını izler, sağ üstteki menüden değiştirilebilir.
 
-| Kısayol (Linux'ta Cmd yerine Ctrl) | İş |
+| Kısayol (Linux ve Windows'ta Cmd yerine Ctrl) | İş |
 | --- | --- |
 | Cmd+L, Esc | Üstteki alana geçer, ondan çıkar |
 | Cmd+Enter, Cmd+Shift+Enter | İsteği gönderir, görünen isteklerin hepsini çalıştırır |
@@ -286,13 +305,20 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 
 ## Sınırlar
 
+- **Windows:** Testler GitHub'ın Windows Server 2022 makinesinde koşar. Pencere orada ekran kartı olmadan açılıp ekran
+  görüntüsüne bakıldı, kimse elle kullanmadı. HTTPS, Windows'un sertifika deposu, dosya seçme penceresi ve pano
+  denenmedi.
+- Windows'ta istek, ortam, oturum ve geçmiş dosyaları bulundukları klasörün izinlerini alır. Kullanıcı profili başkalarına
+  kapalıdır, ama `--dir` veya `ERRAND_API_DIR` ile seçilen başka bir klasör açık olabilir.
+- Windows'ta `con` ve `nul` gibi aygıt adları ve noktayla biten adlar istek adı olamaz.
+- `export` ile yazılan curl komutu macOS ve Linux kabukları içindir, `cmd.exe` ve PowerShell onu olduğu gibi çalıştırmaz.
 - **macOS'ta denenenler** (macOS 27.3, Apple M4): Komut satırı, `127.0.0.1` üzerindeki sahte sunucularla denendi: bütün
   yöntemler, form, yönlendirme, sıkıştırma, büyük ve yavaş yanıt, kopan bağlantı, oturum, geçmiş ve Ctrl+C. Kendinden
   imzalı sertifika reddedildi. Pencere açık ve koyu temada, dar ve geniş boyutta, menüler ve Cmd kısayollarıyla denendi.
 - **macOS'ta denenmeyenler:** Anahtar Zinciri'nde güvenilen yerel bir sertifika, pencerede panoya kopyalama ve panodan
   curl alma, dosya seçme penceresinde dosya seçmek (pencere açılıyor ve kapatılabiliyor) ve fare tıklaması; düğmeler
-  klavyeyle ve erişilebilirlik üzerinden denendi. Intel işlemcide ve eski macOS sürümlerinde deneme yapılmadı.
-- Paketlenen `errand-api.app` dosyasının çift tıklamayla açılışı yalnızca Linux'ta aynı klasör yapısıyla sınandı.
+  klavyeyle ve erişilebilirlik üzerinden denendi. Eski macOS sürümlerinde deneme yapılmadı. Intel sürümü
+  gerçek bir Intel Mac'te değil, Rosetta ile denenir.
 - Pencere Linux'ta sanal ekranda (Xvfb) önceki görünümüyle elle denendi, yeni görünümüyle henüz denenmedi. Wayland
   oturumunda hiç denenmedi. Görünümün otomatik testi yoktur.
 - Pencere yanıtın en çok ilk 1 MiB'lık bölümünü gösterir ve çok uzun satırları böler; Copy gövdenin tamamını alır.

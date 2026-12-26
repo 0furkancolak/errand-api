@@ -33,6 +33,17 @@ fn rejects_names_that_could_leave_the_folder() {
 }
 
 #[test]
+fn knows_the_names_that_windows_treats_differently() {
+    for name in ["con", "NUL", "aux.users", "com1", "lpt9.v2", "users."] {
+        assert!(is_special_on_windows(name), "{name}");
+        assert_eq!(RequestName::parse(&format!("shop/{name}/x")).is_err(), cfg!(windows), "{name}");
+    }
+    for name in ["console", "null", "com", "com0", "com10", "users.con"] {
+        assert!(!is_special_on_windows(name), "{name}");
+    }
+}
+
+#[test]
 fn ignores_files_that_are_not_requests() {
     assert_eq!(name_of("", Path::new("requests/.a.toml.12.tmp")), None);
     assert_eq!(name_of("", Path::new("requests/notes.txt")), None);

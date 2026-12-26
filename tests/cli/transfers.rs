@@ -93,7 +93,13 @@ fn unpacks_a_compressed_response_within_the_limit() {
 fn uploads_files_and_fields() {
     let server = MockServer::respond("200 OK", "");
     let workspace = Workspace::new();
-    let path = workspace.write("notes \"ş\".txt", "file content");
+    // Windows does not allow quotes in a file name.
+    let (name, sent_name) = if cfg!(windows) {
+        ("notes ş.txt", "notes ş.txt")
+    } else {
+        ("notes \"ş\".txt", "notes %22ş%22.txt")
+    };
+    let path = workspace.write(name, "file content");
     let folder = workspace.dir.to_str().unwrap();
     let env = workspace.write("test.env", &format!("name=Ada\ndir={folder}"));
     let file = path.replace(folder, "{{dir}}");
@@ -106,8 +112,10 @@ fn uploads_files_and_fields() {
     let boundary = received.head.split("boundary=").nth(1).unwrap().lines().next().unwrap();
     let expected = [
         "Content-Disposition: form-data; name=\"who\"\r\n\r\nAda\r\n",
-        "Content-Disposition: form-data; name=\"doc\"; filename=\"notes %22ş%22.txt\"\r\n\
-         Content-Type: text/plain\r\n\r\nfile content\r\n",
+        &format!(
+            "Content-Disposition: form-data; name=\"doc\"; filename=\"{sent_name}\"\r\n\
+             Content-Type: text/plain\r\n\r\nfile content\r\n"
+        ),
         "Content-Disposition: form-data; name=\"password\"\r\n\r\nhunter2\r\n",
     ];
     let parts: String = expected.iter().map(|part| format!("--{boundary}\r\n{part}")).collect();
@@ -119,5 +127,8 @@ fn a_missing_upload_is_reported_before_anything_is_sent() {
     let workspace = Workspace::new();
     workspace.succeed(&["save", "a", "http://127.0.0.1:9/", "-F", "f=@/no/such/file"]);
     let message = workspace.fail(&["send", "a"]);
-    assert!(message.contains("form field f") && message.contains("/no/such/file"), "{message}");
+    assert!(
+        message.contains("form field f") && message.replace('\\', "/").contains("/no/such/file"),
+        "{message}"
+    );
 }

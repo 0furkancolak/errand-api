@@ -1,4 +1,5 @@
 mod address;
+#[cfg(unix)]
 mod app_bundle;
 mod auth;
 mod calendar;
@@ -20,6 +21,8 @@ mod importer;
 mod json_path;
 mod limited_read;
 mod mask;
+#[cfg(windows)]
+mod own_console;
 mod percent;
 mod private_file;
 mod request;
