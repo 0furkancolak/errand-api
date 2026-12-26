@@ -311,6 +311,8 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 - Windows'ta istek, ortam, oturum ve geçmiş dosyaları bulundukları klasörün izinlerini alır. Kullanıcı profili başkalarına
   kapalıdır, ama `--dir` veya `ERRAND_API_DIR` ile seçilen başka bir klasör açık olabilir.
 - Windows'ta `con` ve `nul` gibi aygıt adları ve noktayla biten adlar istek adı olamaz.
+- Windows'ta iptal edilen istek pencerede hemen durur ve sunucu bağlantının kapandığını görür. Sunucu kendi tarafını
+  kapatmazsa arka plandaki bekleme `--timeout` süresine kadar sürebilir.
 - `export` ile yazılan curl komutu macOS ve Linux kabukları içindir, `cmd.exe` ve PowerShell onu olduğu gibi çalıştırmaz.
 - **macOS'ta denenenler** (macOS 27.3, Apple M4): Komut satırı, `127.0.0.1` üzerindeki sahte sunucularla denendi: bütün
   yöntemler, form, yönlendirme, sıkıştırma, büyük ve yavaş yanıt, kopan bağlantı, oturum, geçmiş ve Ctrl+C. Kendinden

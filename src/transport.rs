@@ -87,7 +87,8 @@ impl Client {
         self
     }
 
-    /// Closes the connection, so that a `send` running on another thread fails at once.
+    /// Closes the connection, so that a `send` running on another thread fails at once. On Windows a
+    /// `send` that already waits for data fails when the server closes its side, or at the time limit.
     #[cfg(feature = "gui")]
     pub fn cancel(&self) {
         self.agent.clone().shutdown();

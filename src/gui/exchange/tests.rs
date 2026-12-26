@@ -105,9 +105,16 @@ fn cancelling_closes_the_connection_at_once() {
     stream.set_read_timeout(Some(PATIENCE)).unwrap();
     assert!(stream.read(&mut [0; 16]).unwrap() > 0);
     exchange.cancel();
+    #[cfg(unix)]
     assert!(result.recv_timeout(PATIENCE).unwrap().is_err());
     let mut rest = Vec::new();
     stream.read_to_end(&mut rest).unwrap();
+    // Windows does not wake a read that already waits. It ends when the server closes its side.
+    #[cfg(windows)]
+    {
+        drop(stream);
+        assert!(result.recv_timeout(PATIENCE).unwrap().is_err());
+    }
 }
 
 #[test]

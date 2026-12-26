@@ -89,7 +89,8 @@ or an expectation is not met.
   and the clipboard were not tried there.
 - On Windows the files get the access rules of their folder. Your profile is closed to other users, but another folder, chosen
   with `--dir` or `ERRAND_API_DIR`, may not be. Names of devices such as `con` and `nul`, and names that end with a dot, cannot
-  be used for requests. An exported curl command is meant for the shells of macOS and Linux.
+  be used for requests. A cancelled request stops at once in the window, but if the server ignores that, waiting for it goes on
+  in the background until `--timeout`. An exported curl command is meant for the shells of macOS and Linux.
 - Tried on macOS 27.3, Apple M4: the command line against local servers, and the window with its menus and shortcuts in
   light and dark. Not tried there: a certificate that is trusted in the Keychain, the clipboard, mouse clicks, choosing a
   file in the file dialog, and older versions of macOS. The Intel version is tried with Rosetta, not on a real Intel Mac.
