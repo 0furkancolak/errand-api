@@ -42,7 +42,7 @@ jobs:
           & $program save orders/create '{{base_url}}/orders' -d 'name=Ada'
           Set-Content sample/default.env 'base_url=http://127.0.0.1:8000'
           packaging/windows/open-window.ps1 -Program $program -Picture window.png -Arguments gui
-          packaging/windows/open-window.ps1 -Program $program -Picture start.png -Arguments $null
+          packaging/windows/open-window.ps1 -Program $program -Picture start.png -Arguments @()
         env:
           ERRAND_API_DIR: sample
       - if: always()

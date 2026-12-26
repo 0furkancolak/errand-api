@@ -13,7 +13,9 @@ fn a_saved_request_survives_the_editor() {
     let header = Header::try_from("X-A: 1".to_owned()).unwrap();
     let plain = SavedRequest { headers: vec![header], ..draft().to_request().unwrap() };
     let with_body = SavedRequest { body: Some("a\nb".to_owned()), ..plain.clone() };
-    let fields = ["a=\\@b", "f=@/x.png;type=image/png"];
+    // The editor makes a path absolute, and this one is already.
+    let file = if cfg!(windows) { r"f=@C:\x.png;type=image/png" } else { "f=@/x.png;type=image/png" };
+    let fields = ["a=\\@b", file];
     let form = fields.map(|field| FormField::try_from(field.to_owned()).unwrap()).to_vec();
     let with_form = SavedRequest { form, ..plain.clone() };
     let with_rules = SavedRequest {

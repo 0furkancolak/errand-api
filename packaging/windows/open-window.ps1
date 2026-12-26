@@ -14,7 +14,9 @@ if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
     Set-DisplayResolution -Width 1920 -Height 1080 -Force
 }
 
-$process = Start-Process -FilePath $Program -ArgumentList $Arguments -PassThru
+# Start-Process refuses an empty list of arguments.
+$options = if ($Arguments) { @{ ArgumentList = $Arguments } } else { @{} }
+$process = Start-Process -FilePath $Program @options -PassThru
 Start-Sleep -Seconds $Seconds
 $process.Refresh()
 if ($process.HasExited) { throw "the program ended with status $($process.ExitCode)" }
