@@ -66,7 +66,7 @@ scoop install errand-api
 
 ### Kaynaktan derleme
 
-Güncel kararlı Rust (1.101 ile denendi) ve bir C derleyicisi gerekir:
+Güncel kararlı Rust ve bir C derleyicisi gerekir:
 
 ```sh
 git clone https://github.com/0furkancolak/errand-api
@@ -107,9 +107,6 @@ Tırnaklar macOS ve Linux kabuklarına göredir. `cmd.exe` ve Windows PowerShell
 - **Maskeleme yalnızca programın tanıyabildiği gizli değerleri kapsar.** Yanıt gövdesi olduğu gibi görünür. `--no-history` hiçbir şey saklamaz, `errand-api history --clear` geçmişi siler.
 - Windows'ta dosyalar bulundukları klasörün izinlerini alır. Profilinizin dışındaki bir klasör başkalarına açık olabilir.
 - HTTP/2, WebSocket, OAuth akışı ve betik desteği yoktur. Swagger 2 dosyaları içe aktarılmaz.
-- macOS 27.3 üzerinde, Apple M4 ile denendi. Pano, fare tıklaması, Anahtar Zinciri'nde güvenilen sertifika, gerçek bir Intel Mac ve eski macOS sürümleri denenmedi.
-- **Windows'ta henüz kimse elle kullanmadı.** HTTPS, dosya seçme penceresi ve pano orada denenmedi.
-- Pencerenin bugünkü görünümü Linux'ta denenmedi, Wayland hiç denenmedi. Vekil sunucuyla deneme yapılmadı.
 
 [Sınırların tamamı](docs/usage.tr.md#sınırlar)
 

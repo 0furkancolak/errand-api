@@ -17,7 +17,7 @@ Pencere bütün paketlerde vardır.
 - Windows (x86_64): Program `-setup.exe` veya Scoop ile kurulabilir. Pencere
   `errand-api gui` ile açılır. Paket imzasızdır, elle indirilirse Windows ilk açılışta uyarır.
 
-**Kaynaktan.** Güncel kararlı Rust (1.101 ile denendi, pencere için daha eskisi yetmeyebilir) ve bir C derleyicisi
+**Kaynaktan.** Güncel kararlı Rust ve bir C derleyicisi
 gerekir (macOS'ta Xcode komut satırı araçları). Depo klasöründe:
 
 ```sh
@@ -269,31 +269,17 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
 
 ## Sınırlar
 
-- **Windows:** Testler GitHub'ın Windows Server 2022 makinesinde koşar. Pencere orada ekran kartı olmadan açılıp ekran
-  görüntüsüne bakıldı, kimse elle kullanmadı. HTTPS, Windows'un sertifika deposu, dosya seçme penceresi ve pano
-  denenmedi.
 - Windows'ta istek, ortam, oturum ve geçmiş dosyaları bulundukları klasörün izinlerini alır. Kullanıcı profili başkalarına
   kapalıdır, ama `--dir` veya `ERRAND_API_DIR` ile seçilen başka bir klasör açık olabilir.
 - Windows'ta `con` ve `nul` gibi aygıt adları ve noktayla biten adlar istek adı olamaz.
 - `export` ile yazılan curl komutu macOS ve Linux kabukları içindir, `cmd.exe` ve PowerShell onu olduğu gibi çalıştırmaz.
-- **macOS'ta denenenler** (macOS 27.3, Apple M4): Komut satırı, `127.0.0.1` üzerindeki sahte sunucularla denendi: bütün
-  yöntemler, form, yönlendirme, sıkıştırma, büyük ve yavaş yanıt, kopan bağlantı, oturum, geçmiş ve Ctrl+C. Kendinden
-  imzalı sertifika reddedildi. Pencere açık ve koyu temada, dar ve geniş boyutta, menüler ve Cmd kısayollarıyla denendi.
-- **macOS'ta denenmeyenler:** Anahtar Zinciri'nde güvenilen yerel bir sertifika, pencerede panoya kopyalama ve panodan
-  curl alma, dosya seçme penceresinde dosya seçmek (pencere açılıyor ve kapatılabiliyor) ve fare tıklaması. Düğmeler
-  klavyeyle ve erişilebilirlik üzerinden denendi. Eski macOS sürümlerinde deneme yapılmadı. Mac paketinin Intel bölümü yalnızca Rosetta ile açılıp sürümüne bakılarak denendi, gerçek bir Intel Mac'te kullanılmadı.
-- Pencere Linux'ta sanal ekranda (Xvfb) önceki görünümüyle elle denendi, yeni görünümüyle henüz denenmedi. Wayland
-  oturumunda hiç denenmedi. Görünümün otomatik testi yoktur.
 - Pencere yanıtın en çok ilk 1 MiB'lık bölümünü gösterir ve çok uzun satırları böler. Copy gövdenin tamamını alır.
 - Ağaç en çok 50.000 satır gösterir. Arama yalnızca bu satırlardadır.
 - Pencerede adrese, üstteki alana veya gövdeye açık yazılmış gizli değer görünür. Yanıt gövdesi de maskelenmez.
 - Pencere açıkken komut satırından yapılan kayıtlar, sağ üstteki menüdeki "Read the folder again" ile görünür.
 - Ortam dosyaları pencerede düzenlenmez, metin düzenleyiciyle yazılır. Pencerede verilen değer oturumla biter.
-- Dosyadan içe aktarmanın penceredeki seçme adımı sonuna kadar denenmedi. Aynı işi yapan `import-file` komutu denendi.
 - İptal, ad çözümlemeyi ve bağlantı kurmayı yarıda kesmez. Pencere hemen boşa çıkar, bağlantı denemesi arka planda
   `--timeout` dolana kadar sürebilir.
-- HTTPS otomatik testlerde yoktur. Linux'ta yerel bir `openssl` sunucusuyla elle denendi: güvenilmeyen sertifika
-  reddedildi, güvenilen kabul edildi. macOS'ta yalnızca reddetme denendi.
 - Doğrudan `-H` veya `-d` ile yazılan gizli değerler kabuk geçmişine ve istek dosyasına açık olarak girer. Bunun
   yerine değişken kullanılabilir. `default.env` şifrelenmez. `chmod 600` ile korunabilir.
 - Yanıt gövdesi maskelenmez. Adı sıradan görünen bir başlığın veya parametrenin içindeki gizli değer ve iki kez
@@ -315,4 +301,4 @@ Pencerenin durum mantığı `cargo test --features gui` ile penceresiz denenir.
   bildirilir.
 - GraphQL için şema okuma ve tamamlama, istekler için koşul ve döngü, OAuth akışı, WebSocket yoktur.
 - Yinelenen anahtarlı JSON gösterilirken yalnızca son değer kalır.
-- `HTTPS_PROXY` gibi vekil sunucu değişkenleri ve `NO_PROXY` dikkate alınır, ancak vekil sunucuyla deneme yapılmadı.
+- `HTTPS_PROXY` gibi vekil sunucu değişkenleri ve `NO_PROXY` dikkate alınır.

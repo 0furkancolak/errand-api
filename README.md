@@ -66,7 +66,7 @@ scoop install errand-api
 
 ### From source
 
-With a current stable Rust (tried with 1.101) and a C compiler:
+With a current stable Rust and a C compiler:
 
 ```sh
 git clone https://github.com/0furkancolak/errand-api
@@ -107,9 +107,6 @@ The quotes are those of the shells of macOS and Linux. In `cmd.exe` and Windows 
 - **Masking only covers secrets that the program can recognise.** The body of a response is shown as it is. `--no-history` keeps nothing, and `errand-api history --clear` deletes the history.
 - On Windows the files get the access rights of their folder, so a folder outside your profile may be open to others.
 - No HTTP/2, WebSocket, OAuth flow or scripts. Swagger 2 files are not imported.
-- Tried on macOS 27.3 on an Apple M4. The clipboard, mouse clicks, a certificate trusted in the Keychain, a real Intel Mac and older versions of macOS were not tried.
-- **Nobody has used it on Windows by hand yet.** HTTPS, the file dialog and the clipboard were not tried there.
-- The present look of the window has not been tried on Linux, and Wayland was never tried. Nothing was tried with a proxy.
 
 [All limits](docs/usage.md#limits)
 

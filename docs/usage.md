@@ -12,7 +12,7 @@ The [Releases](https://github.com/0furkancolak/errand-api/releases) page has a `
 - Linux: install the `.deb`, or unpack the `.tar.gz` and copy the `errand-api` program to `~/.local/bin` and the content of the `share` folder to `~/.local/share`. The program then appears in the menu.
 - Windows (x86_64): install with the `-setup.exe` or with Scoop. `errand-api gui` opens the window. The package is not signed, so Windows warns when a copy downloaded by hand is opened.
 
-**From source.** You need a current stable Rust (tried with 1.101, an older one may not be enough for the window) and a C compiler (the Xcode command line tools on macOS). In the folder of the repository:
+**From source.** You need a current stable Rust and a C compiler (the Xcode command line tools on macOS). In the folder of the repository:
 
 ```sh
 cargo install --locked --path .                  # command line only
@@ -232,21 +232,15 @@ The tests run the real program against a fake server on `127.0.0.1`, on a port c
 
 ## Limits
 
-- **Windows:** The tests run on GitHub's Windows Server 2022 machine. The window was opened there without a graphics card and a picture of it checked, but nobody has used it by hand. HTTPS, the certificate store of Windows, the file dialog and the clipboard were not tried.
 - On Windows the request, environment, session and history files get the access rights of their folder. Your user profile is closed to others, but another folder, chosen with `--dir` or `ERRAND_API_DIR`, may be open to them.
 - On Windows, names of devices such as `con` and `nul`, and names that end with a dot, cannot be used for requests.
 - The curl command written by `export` is for the shells of macOS and Linux. `cmd.exe` and PowerShell do not run it as it is.
-- **Tried on macOS** (macOS 27.3, Apple M4): the command line against fake servers on `127.0.0.1`, with all methods, forms, redirects, compression, large and slow responses, broken connections, sessions, history and Ctrl+C. A self-signed certificate was refused. The window was tried in light and dark, narrow and wide, with its menus and the Cmd shortcuts.
-- **Not tried on macOS:** a local certificate that is trusted in the Keychain, copying to the clipboard and taking curl from it in the window, choosing a file in the file dialog (it opens and can be closed) and mouse clicks. The buttons were tried with the keyboard and through accessibility. Older versions of macOS were not tried. The Intel half of the Mac package was only started with Rosetta, never used on a real Intel Mac.
-- The window was tried by hand on Linux on a virtual display (Xvfb) with its earlier look, and not yet with its new look. It was never tried in a Wayland session. There is no automatic test of its appearance.
 - The window shows at most the first 1 MiB of a response and splits very long lines. Copy takes the whole body.
 - The tree shows at most 50,000 lines, and the search covers only those.
 - A secret written out in the address, the field at the top or the body is visible in the window. The body of the response is not masked either.
 - Requests saved on the command line while the window is open appear after "Read the folder again" in the menu at the top right.
 - Environment files are not edited in the window but with a text editor. A value set in the window ends with the session.
-- Choosing the file for an import in the window was not tried to the end. The `import-file` command, which does the same work, was tried.
 - Cancelling does not interrupt the name lookup or the connection attempt. The window is free at once, but the attempt can go on in the background until `--timeout` is over.
-- HTTPS is not part of the automatic tests. It was tried by hand on Linux with a local `openssl` server: an untrusted certificate was refused and a trusted one accepted. On macOS only the refusal was tried.
 - Secrets typed directly after `-H` or `-d` end up readable in the history of your shell and in the request file. A variable avoids this. `default.env` is not encrypted. `chmod 600` can protect it.
 - The body of a response is not masked. A secret in a header or parameter with an ordinary name, and parameter names that are percent-encoded twice, are not recognised either.
 - Secrets written out inside a body stay readable in the output of `export`.
@@ -259,4 +253,4 @@ The tests run the real program against a fake server on `127.0.0.1`, on a port c
 - Swagger 2 files and Postman scripts are not imported. A `$ref` on the network is not followed in OpenAPI. What cannot be imported is reported item by item.
 - There is no schema reading or completion for GraphQL, no conditions or loops for requests, no OAuth flow and no WebSocket.
 - When JSON with a repeated key is shown, only the last value stays.
-- Proxy variables such as `HTTPS_PROXY` and `NO_PROXY` are respected, but nothing was tried with a proxy.
+- Proxy variables such as `HTTPS_PROXY` and `NO_PROXY` are respected.

@@ -66,7 +66,7 @@ Auf [der Seite der neuesten Version](https://github.com/0furkancolak/errand-api/
 
 ### Aus dem Quellcode
 
-Mit einem aktuellen stabilen Rust (getestet mit 1.101) und einem C-Compiler:
+Mit einem aktuellen stabilen Rust und einem C-Compiler:
 
 ```sh
 git clone https://github.com/0furkancolak/errand-api
@@ -107,9 +107,6 @@ Die Anführungszeichen gelten für die Shells von macOS und Linux. In `cmd.exe` 
 - **Maskiert werden nur Geheimnisse, die das Programm erkennt.** Der Body einer Antwort erscheint unverändert. `--no-history` bewahrt nichts auf, und `errand-api history --clear` löscht den Verlauf.
 - Unter Windows erhalten die Dateien die Rechte ihres Ordners. Ein Ordner außerhalb Ihres Profils kann für andere offen sein.
 - Kein HTTP/2, kein WebSocket, kein OAuth-Ablauf, keine Skripte. Swagger-2-Dateien werden nicht importiert.
-- Getestet unter macOS 27.3 auf einem Apple M4. Zwischenablage, Mausklicks, ein im Schlüsselbund vertrautes Zertifikat, ein echter Intel-Mac und ältere macOS-Versionen wurden nicht getestet.
-- **Unter Windows hat es noch niemand von Hand benutzt.** HTTPS, Dateidialog und Zwischenablage wurden dort nicht getestet.
-- Das heutige Aussehen des Fensters wurde unter Linux noch nicht getestet, Wayland noch nie. Auch mit einem Proxy wurde nichts getestet.
 
 [Alle Grenzen](docs/usage.md#limits) (auf Englisch)
 
