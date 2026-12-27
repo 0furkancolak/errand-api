@@ -80,7 +80,9 @@ fail_if_found -E "(^|[^[:alnum:]_.-])$(printf %s "$HOME" | sed 's/[.+]/\\&/g')/"
 
 rm -rf "dist/$folder"
 mkdir -p "dist/$folder/assets/logo" "dist/$folder/docs"
-cp "$binary" LICENSE THIRD_PARTY_LICENSES.txt SECURITY.md README.md README.en.md CHANGELOG.md "dist/$folder/"
+cp "$binary" LICENSE THIRD_PARTY_LICENSES.txt SECURITY.md README*.md CHANGELOG.md "dist/$folder/"
+mkdir -p "dist/$folder/docs"
+cp docs/usage*.md "dist/$folder/docs/"
 # The pictures of the README.
 cp assets/logo/logo.svg "dist/$folder/assets/logo/"
 cp docs/*.png "dist/$folder/docs/"
