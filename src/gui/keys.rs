@@ -2,6 +2,7 @@
 
 use gpui::{Action, App, KeyBinding, Menu, MenuItem};
 
+use super::update_bar::{CHECKS_LABEL, ChangeUpdateChecks, LOOK_LABEL, LookForUpdate};
 use super::{
     APP_NAME, CancelSending, CloseWindow, DeleteRequest, DuplicateRequest, FirstMatch, FocusCommand,
     ImportCurl, ImportFile, LeaveCommand, MoveDown, MoveUp, NewRequest, NextEnvironment, NextFolder,
@@ -102,6 +103,10 @@ pub fn view_menu() -> Vec<MenuEntry> {
     ]
 }
 
+pub fn update_menu() -> Vec<MenuEntry> {
+    vec![entry(LOOK_LABEL, LookForUpdate), entry(CHECKS_LABEL, ChangeUpdateChecks)]
+}
+
 /// The menu bar of macOS. The window has the same commands on its buttons and in its own menus.
 pub fn set_menus(cx: &mut App) {
     let item = |MenuEntry { label, action }| MenuItem::Action {
@@ -114,7 +119,8 @@ pub fn set_menus(cx: &mut App) {
     let file = [entry("New request", NewRequest), entry("Save", Save)];
     let close = [entry("Close window", CloseWindow)];
     cx.set_menus([
-        Menu::new(APP_NAME).items([MenuItem::action("Quit errand-api", Quit)]),
+        Menu::new(APP_NAME)
+            .items(update_menu().into_iter().map(item).chain([MenuItem::action("Quit errand-api", Quit)])),
         Menu::new("File").items(file.into_iter().chain(import_menu()).chain(close).map(item)),
         Menu::new("Request").items(request_menu().into_iter().map(item)),
         Menu::new("View").items(view_menu().into_iter().map(item)),

@@ -34,6 +34,8 @@ mod shell_words;
 mod store;
 mod template;
 mod transport;
+#[cfg(feature = "gui")]
+mod update;
 mod workspace;
 
 use std::io::{self, Write};

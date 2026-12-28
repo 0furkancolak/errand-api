@@ -9,8 +9,8 @@ mod variables;
 use std::collections::HashMap;
 
 use gpui::{
-    Bounds, Context, Entity, FocusHandle, ListAlignment, ListOffset, ListState, Pixels, Subscription, Window,
-    px,
+    AppContext, Bounds, Context, Entity, FocusHandle, ListAlignment, ListOffset, ListState, Pixels,
+    Subscription, Window, px,
 };
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::{Theme, ThemeMode};
@@ -24,7 +24,8 @@ use super::environment::Environments;
 use super::notebook::{Cell, CellId, Direction, Notebook, Run};
 use super::query;
 use super::request_list::{Entry, matching};
-use super::view::WindowWidth;
+use super::update_bar::{InstallAsked, UpdateBar};
+use super::view::{WindowWidth, update_look};
 use crate::cli::SendOptions;
 use crate::request::SavedRequest;
 use crate::session::{Cookies, Session};
@@ -53,6 +54,7 @@ pub struct Workbench {
     pub(super) visible: Vec<CellId>,
     pub(super) list: ListState,
     pub(super) focus: FocusHandle,
+    pub(super) updates: Entity<UpdateBar>,
     workspace: Workspace,
     _subscriptions: Vec<Subscription>,
 }
@@ -90,6 +92,7 @@ pub(super) enum Step {
     Delete(CellId),
     Reload,
     Close,
+    InstallUpdate,
 }
 
 impl Workbench {
@@ -124,6 +127,15 @@ impl Workbench {
                 }
             }),
         ]);
+        let focus = cx.focus_handle();
+        let updates = cx.new(|cx| UpdateBar::new(update_look(cx), focus.clone(), cx));
+        subscriptions.push(cx.subscribe_in(
+            &updates,
+            window,
+            |workbench, _, _: &InstallAsked, window, cx| {
+                workbench.risk_unsaved("Install without saving", Step::InstallUpdate, window, cx);
+            },
+        ));
         let session_file = options.session.as_deref().map(|name| workspace.session_file(name)).transpose();
         let session = report(session_file.and_then(Session::open), window, cx);
         let mut workbench = Self {
@@ -142,7 +154,8 @@ impl Workbench {
             run: None,
             visible: Vec::new(),
             list: ListState::new(0, ListAlignment::Top, px(OVERDRAW)),
-            focus: cx.focus_handle(),
+            focus,
+            updates,
             workspace,
             _subscriptions: subscriptions,
         };
@@ -177,6 +190,7 @@ impl Workbench {
             Step::Delete(id) => self.delete_now(id, window, cx),
             Step::Reload => self.reload(window, cx),
             Step::Close => window.remove_window(),
+            Step::InstallUpdate => self.updates.update(cx, UpdateBar::install_now),
         }
     }
 

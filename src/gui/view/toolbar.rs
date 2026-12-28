@@ -215,7 +215,8 @@ impl Workbench {
             .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
                 let menu = menu.min_w(MENU_WIDTH).action_context(focus.clone());
                 let menu = keys::import_menu().into_iter().fold(menu, add_entry).separator();
-                keys::view_menu().into_iter().fold(menu, add_entry)
+                let menu = keys::view_menu().into_iter().fold(menu, add_entry).separator();
+                keys::update_menu().into_iter().fold(menu, add_entry)
             })
     }
 }

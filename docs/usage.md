@@ -157,6 +157,7 @@ The secret of a login has to come from a variable. If it is written out, the req
 - If the connection fails, the time runs out or a certificate is refused, the error and its reason appear in place of the response.
 - In a narrow window the list is hidden, and the button at the top left opens it.
 - You can move between requests without saving them. When the window closes, it asks about requests that are not saved.
+- **Updates:** The window asks GitHub for the newest version at the start and then once a day. A bar at the bottom shows a new version. **Download** fetches it, and **Install and restart** puts it in place, so running work is not interrupted before you say so. On macOS the signature of the developer is checked first, on Windows the checksum of the release. Copies from an archive or Scoop, and packages on Linux, get a button to the download page instead. **Turn automatic update checks on or off** in the menu changes the daily look, and **Check for updates** looks at once. The question to GitHub holds nothing about you or your files. The terminal never looks for updates. If requests are not saved, it asks before it installs.
 - The theme follows the light or dark setting of the system and can be changed in the menu at the top right.
 
 | Shortcut (Ctrl instead of Cmd on Linux and Windows) | What it does |

@@ -38,6 +38,7 @@ Errand API her isteği okunabilir bir TOML dosyası olarak saklar. Dosyalar repo
 - **Geçmiş.** Son yanıtları saklar, bildiği gizli değerleri maskeler ve iki yanıtı karşılaştırır.
 - **Ayarlanabilen sınırlar.** Zaman aşımı ve en büyük yanıt boyutu, varsayılan olarak 30 saniye ve 10 MiB.
 - **Pencere.** Aynı dosyaları JSON ağacı, süre dökümü, açık ve koyu tema ile gösterir.
+- **Güncelleme.** Yeni sürüm çıkınca pencere haber verir, tıkladığınızda indirip kurar. Linux'ta indirme sayfasını açar. GitHub'a günde bir bakar, bunu menüden kapatabilirsiniz.
 
 ## Kurulum
 

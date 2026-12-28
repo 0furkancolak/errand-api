@@ -21,6 +21,7 @@ use self::parts::{empty_state, text_button, title};
 use super::keys::CONTEXT;
 use super::notebook::Direction;
 use super::theme::{BODY_SIZE, SMALL_SIZE};
+use super::update_bar;
 use super::workbench::{SidePanel, SideView, Workbench};
 use super::{
     CancelSending, DeleteRequest, DuplicateRequest, FirstMatch, FocusCommand, ImportCurl, ImportFile,
@@ -112,8 +113,23 @@ impl Workbench {
     }
 }
 
+/// The colours for the bar about updates.
+pub fn update_look(cx: &gpui::App) -> update_bar::Look {
+    let theme = cx.theme();
+    update_bar::Look {
+        background: theme.background,
+        border: theme.border,
+        text: theme.foreground,
+        accent: theme.primary,
+        accent_text: theme.primary_foreground,
+        hover: theme.muted,
+    }
+}
+
 impl Render for Workbench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let look = update_look(cx);
+        self.updates.update(cx, |bar, _| bar.set_look(look));
         let width = WindowWidth::of(window);
         let shows_side_panel = self.shows_side_panel(window);
         let border = cx.theme().border;
@@ -144,6 +160,7 @@ impl Render for Workbench {
             .text_size(BODY_SIZE)
             .child(self.render_toolbar(width, window, cx))
             .child(content)
+            .child(self.updates.clone())
             .child(self.render_status_bar(cx))
     }
 }

@@ -38,6 +38,7 @@ Errand API stores each request as a readable TOML file. The files can live in yo
 - **History.** Keeps recent responses, masks the secrets it knows, and compares two of them.
 - **Limits you set.** A timeout and a largest response size, 30 seconds and 10 MiB by default.
 - **A window.** The same files with a JSON tree, the time of each phase and a light and dark theme.
+- **Updates.** The window tells when a new version is out and installs it when you click. On Linux it opens the download page. The daily look at GitHub can be turned off in the menu.
 
 ## Install
 

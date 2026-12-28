@@ -38,6 +38,7 @@ Errand API speichert jede Anfrage als lesbare TOML-Datei. Die Dateien können in
 - **Verlauf.** Bewahrt die letzten Antworten auf, maskiert bekannte Geheimnisse und vergleicht zwei Antworten.
 - **Einstellbare Grenzen.** Zeitlimit und größte Antwort, standardmäßig 30 Sekunden und 10 MiB.
 - **Ein Fenster.** Dieselben Dateien mit JSON-Baum, den Zeiten der einzelnen Phasen und hellem und dunklem Design.
+- **Aktualisierungen.** Das Fenster meldet eine neue Version und installiert sie, wenn Sie klicken. Unter Linux öffnet es die Download-Seite. Die tägliche Anfrage bei GitHub lässt sich im Menü abschalten.
 
 ## Installation
 

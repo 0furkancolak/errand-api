@@ -16,6 +16,7 @@ mod request_list;
 mod rows;
 mod screen;
 mod theme;
+mod update_bar;
 mod view;
 mod workbench;
 
